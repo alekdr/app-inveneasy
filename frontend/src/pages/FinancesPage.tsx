@@ -43,6 +43,7 @@ import {
   type MonthlyReportResult,
 } from '../services/finances'
 import type { FinancialTransaction, ShoppingItem, Saving } from '../types'
+import { SkeletonLoader } from '../components/SkeletonLoader'
 
 interface Debt {
   id: string
@@ -672,8 +673,11 @@ export default function FinancesPage() {
               </button>
             </div>
             {loading ? (
-              <div className="flex justify-center py-8">
-                <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-300 border-t-slate-800" />
+              <div role="status" aria-label="Cargando movimientos" className="flex flex-col gap-2.5 py-2">
+                <SkeletonLoader type="list" height={56} className="rounded-2xl" />
+                <SkeletonLoader type="list" height={56} className="rounded-2xl" />
+                <SkeletonLoader type="list" height={56} className="rounded-2xl" />
+                <SkeletonLoader type="list" height={56} className="rounded-2xl" />
               </div>
             ) : transactions.length === 0 ? (
               <p className="py-8 text-center text-xs text-slate-400">No hay transacciones registradas.</p>

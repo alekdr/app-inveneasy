@@ -22,6 +22,7 @@ import { takePhoto, triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
 import { toast } from 'sonner'
 import type { ClosetItem } from '../types'
+import { SkeletonLoader } from '../components/SkeletonLoader'
 
 export default function ItemsPage() {
   const { categoryId, subId } = useParams<{ categoryId: string; subId: string }>()
@@ -191,9 +192,12 @@ export default function ItemsPage() {
 
       {/* Grid de Cards: imagen arriba, nombre abajo */}
       {loading ? (
-        <div className="flex justify-center py-16">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-slate-800 dark:border-slate-700 dark:border-t-white" />
-        </div>
+        <section role="status" aria-label="Cargando elementos" className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4">
+          <SkeletonLoader type="card" height={180} className="rounded-3xl" />
+          <SkeletonLoader type="card" height={180} className="rounded-3xl" />
+          <SkeletonLoader type="card" height={180} className="rounded-3xl" />
+          <SkeletonLoader type="card" height={180} className="rounded-3xl" />
+        </section>
       ) : items.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-200 bg-white/50 p-12 text-center dark:border-slate-800 dark:bg-slate-900/40">
           <Box size={36} className="mx-auto mb-2 text-slate-300 dark:text-slate-600" />

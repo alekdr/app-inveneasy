@@ -1,33 +1,48 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
-/* ===== Palette Pasteles & Estética Editorial / Limpia (No AI look) ===== */
+/* ==========================================================================
+   InvenEasy — sistema visual basado en el Figma de referencia
+   Blanco, violeta #6C4CE0, tipografía Poppins, tarjetas suaves y CTA píldora.
+   El contenido sigue siendo de InvenEasy: sólo se toma el lenguaje visual.
+   ========================================================================== */
 :root {
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  
-  /* Pasteles suaves */
-  --pastel-lavender: #e9e5f5;
-  --pastel-peach: #fae8df;
-  --pastel-mint: #e2f4ec;
-  --pastel-sky: #e3edf7;
-  --pastel-sand: #f5f2eb;
+  --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-  /* Colores de marca sutiles */
-  --primary-accent: #6b5ce7;
-  --primary-soft: #f0eeff;
+  /* Curvas de Emil Kowalski */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  /* Superficies */
-  --bg-main: #fbfaf8;
-  --bg-surface: #ffffff;
-  --border-subtle: #eeece8;
-  --text-main: #222224;
-  --text-muted: #787570;
+  /* Violeta de marca (mismo rol que el purple del Figma) */
+  --accent: #6c4ce0;
+  --accent-deep: #5735cf;
+  --accent-soft: #f0ecff;
+  --aurora-gradient: linear-gradient(135deg, #8265ef 0%, #6c4ce0 55%, #5b3bd0 100%);
+  --aurora-soft: linear-gradient(135deg, #f5f1ff 0%, #efeaff 55%, #eae6ff 100%);
+
+  /* Superficies claras */
+  --bg-main: #ffffff;
+  --bg-elevated: #ffffff;
+  --surface: rgba(255, 255, 255, 0.94);
+  --surface-solid: #ffffff;
+  --surface-muted: #f6f6f8;
+  --line: #ededf1;
+  --line-strong: #e2e2e9;
+  --text: #1b1b20;
+  --text-muted: #8d8d97;
+  --accent-contrast: #ffffff;
+  --tab-active-bg: #f0ecff;
+  --success: #2fa36b;
+  --danger: #e05260;
+  --shadow-card: 0 1px 2px rgba(24, 20, 34, 0.03), 0 10px 28px -18px rgba(24, 20, 34, 0.16);
+  --shadow-glow: 0 16px 34px -18px rgba(108, 76, 224, 0.42);
 
   /* Safe area (iOS env + variables inyectadas por Capacitor SystemBars) */
   --sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
@@ -36,13 +51,28 @@
   --sal: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
 }
 
-/* Dark mode is controlled via .dark class only — never auto-switch by OS preference */
+/* Variante oscura opcional: mismas jerarquías y violeta, sobre fondo oscuro. */
 .dark {
-  --bg-main: #141416;
-  --bg-surface: #1c1c1f;
-  --border-subtle: #29292e;
-  --text-main: #f3f3f5;
-  --text-muted: #8e8d94;
+  --bg-main: #131319;
+  --bg-elevated: #1b1b22;
+  --surface: rgba(27, 27, 34, 0.94);
+  --surface-solid: #1f1f27;
+  --surface-muted: #25252e;
+  --line: #303039;
+  --line-strong: #3a3a45;
+  --text: #f6f5f8;
+  --text-muted: #a7a6b1;
+  --accent: #a78bff;
+  --accent-deep: #8c6cff;
+  --accent-soft: #2c2545;
+  --aurora-gradient: linear-gradient(135deg, #9b82ff 0%, #7d5cf0 60%, #6c4ce0 100%);
+  --aurora-soft: linear-gradient(135deg, #2b2542 0%, #241f38 60%, #1f1c30 100%);
+  --tab-active-bg: #342a52;
+  --success: #5ed6a0;
+  --danger: #ff8092;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 16px 40px -24px rgba(0, 0, 0, 0.75);
+  --shadow-glow: 0 20px 50px -24px rgba(124, 92, 240, 0.5);
+  color-scheme: dark;
 }
 
 html, body {
@@ -53,12 +83,23 @@ html, body {
   overflow-x: hidden !important;
   font-family: var(--font-sans);
   background-color: var(--bg-main);
-  color: var(--text-main);
+  color: var(--text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.012em;
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
+}
+
+/* Mobile-native: sin flash gris al tocar y sin arrastre de scroll al root */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  font-variant-numeric: tabular-nums;
 }
 
 #root {
@@ -70,31 +111,372 @@ html, body {
   flex-direction: column;
 }
 
-/* Ocultar barra de scroll pero mantener funcionalidad táctil */
+/* Cifras y títulos: números estables y tracking más cerrado en display */
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+}
+.display {
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+}
+.eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   Superficies Aurora
+   ========================================================================== */
+.app-background {
+  position: relative;
+  background-color: var(--bg-main);
+}
+.app-background::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(52rem 32rem at 10% -14%, rgba(108, 76, 224, 0.055), transparent 62%),
+    radial-gradient(48rem 30rem at 98% 2%, rgba(130, 101, 239, 0.045), transparent 64%);
+}
+.dark .app-background::before {
+  background:
+    radial-gradient(48rem 30rem at 8% -14%, rgba(124, 92, 240, 0.09), transparent 62%),
+    radial-gradient(48rem 32rem at 100% 3%, rgba(108, 76, 224, 0.08), transparent 64%);
+}
+
+.glass-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+.glass-subtle {
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+}
+
+.aurora-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--aurora-gradient);
+  color: #fff;
+  box-shadow: var(--shadow-glow);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.aurora-card::after {
+  content: '';
+  position: absolute;
+  width: 19rem;
+  height: 19rem;
+  right: -7rem;
+  top: -9rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.32), transparent 68%);
+  pointer-events: none;
+}
+.aurora-soft {
+  background: var(--aurora-soft);
+  border: 1px solid rgba(108, 76, 224, 0.16);
+}
+.dark .aurora-soft {
+  background: var(--aurora-soft);
+  border-color: rgba(167, 139, 255, 0.24);
+}
+
+/* Relleno de gradiente: bg-[var(...)] no funciona cuando el token es un gradiente */
+.aurora-fill { background: var(--aurora-gradient); }
+.aurora-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  color: #fff;
+  background: var(--aurora-gradient);
+  box-shadow: 0 10px 24px -12px rgba(108, 76, 224, 0.6);
+}
+
+/* Botones: feedback en :active, 100-160ms, sin transition: all */
+.pressable {
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pressable:active {
+  transform: scale(0.97);
+}
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding: 0.75rem 1.25rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--aurora-gradient);
+  box-shadow: var(--shadow-glow);
+}
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding: 0.7rem 1.15rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+}
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+  box-shadow: none;
+}
+
+/* Controles de formulario: 16px en táctil evita el zoom de iOS */
+.field {
+  width: 100%;
+  border-radius: 18px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-muted);
+  padding: 0.7rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+  outline: none;
+  transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+}
+.field::placeholder {
+  color: var(--text-muted);
+  opacity: 0.75;
+}
+.field:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(169, 139, 255, 0.22);
+}
+@media (pointer: coarse) {
+  input, textarea, select, .field {
+    font-size: 16px;
+  }
+}
+
+/* Segmentos / pills */
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  padding: 3px;
+}
+.segment {
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  transition: color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+.segment[data-active='true'] {
+  color: var(--text);
+  background: var(--surface-solid);
+  box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.35);
+}
+.aurora-card .segmented {
+  background: rgba(0, 0, 0, 0.16);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.aurora-card .segment {
+  color: rgba(255, 255, 255, 0.72);
+}
+.aurora-card .segment[data-active='true'] {
+  color: #2a1737;
+  background: #fff;
+}
+
+/* Confeti de la tarjeta "Meta completada" */
+.goal-confetti {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+}
+
+/* Gooey tab menu: la píldora y dos gotas se funden al cambiar de destino */
+.goo-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: url(#gooey-tabs);
+}
+.goo-blob {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  height: calc(100% - 10px);
+  border-radius: 999px;
+  background: var(--tab-active-bg);
+  will-change: transform, width;
+}
+.goo-drop { width: 22px; }
+
+/* Modern toggle switch: track con color de acento + knob circular deslizante */
+.modern-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 52px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-muted);
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+}
+.modern-track {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--aurora-gradient);
+  opacity: 0;
+  transition: opacity 180ms var(--ease-out);
+}
+.modern-toggle.is-on {
+  border-color: transparent;
+}
+.modern-toggle.is-on .modern-track {
+  opacity: 1;
+}
+.modern-knob {
+  position: relative;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 8px -2px rgba(24, 20, 34, 0.35);
+  transition: transform 240ms var(--ease-drawer);
+}
+.modern-toggle.is-on .modern-knob {
+  transform: translateX(22px);
+}
+@media (hover: hover) and (pointer: fine) {
+  .modern-toggle:hover:not(.is-on) {
+    border-color: var(--accent);
+  }
+}
+
+/* Barras de progreso */
+.progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--aurora-gradient);
+  transition: width 320ms var(--ease-out);
+}
+
+/* Hover sólo cuando existe puntero fino (touch no se queda pegado) */
+@media (hover: hover) and (pointer: fine) {
+  .hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-glow);
+  }
+}
+
+/* ==========================================================================
+   Capa de compatibilidad: las pantallas CRUD anteriores usaban grises y
+   violeta en literals. Se mapean a los tokens del Figma para que TODA la app
+   comparta el mismo lenguaje sin reescribir 14 archivos.
+   No toca los botones de inversión (dark:bg-white) ni los componentes nuevos.
+   ========================================================================== */
+.bg-white { background-color: var(--surface-solid) !important; }
+.bg-slate-900 { background-color: var(--accent) !important; }
+.bg-slate-800:not([class*="dark:bg-white"]),
+.bg-slate-700:not([class*="dark:bg-white"]) { background-color: var(--surface-muted) !important; }
+.bg-slate-100,
+.bg-slate-50,
+.bg-violet-50,
+.bg-violet-100 { background-color: var(--surface-muted) !important; }
+.border-slate-200,
+.border-slate-300,
+.border-slate-700,
+.border-slate-800,
+.border-violet-200 { border-color: var(--line) !important; }
+.text-slate-400,
+.text-slate-500,
+.text-slate-600 { color: var(--text-muted) !important; }
+.text-violet-600,
+.text-violet-700,
+.text-purple-600 { color: var(--accent) !important; }
+.bg-violet-600,
+.bg-purple-600 { background-color: var(--accent) !important; }
+
+.dark .bg-white { background-color: var(--surface-solid) !important; }
+.dark .bg-slate-900:not([class*="dark:bg-white"]),
+.dark .bg-slate-800:not([class*="dark:bg-white"]) { background-color: var(--surface-solid) !important; }
+.dark .bg-slate-100,
+.dark .bg-slate-50,
+.dark .bg-violet-100 { background-color: var(--surface-muted) !important; }
+.dark .border-slate-200,
+.dark .border-slate-700,
+.dark .border-slate-800 { border-color: var(--line) !important; }
+.dark .text-slate-900:not([class*="dark:bg-white"]),
+.dark .text-slate-800:not([class*="dark:bg-white"]),
+.dark .text-slate-700:not([class*="dark:bg-white"]) { color: var(--text) !important; }
+.dark .text-slate-500,
+.dark .text-slate-400,
+.dark .text-slate-600 { color: var(--text-muted) !important; }
+.dark .bg-violet-600,
+.dark .bg-purple-600 { background-color: var(--accent) !important; }
+.dark .text-violet-600,
+.dark .text-violet-400 { color: var(--accent) !important; }
+
+/* Exención: el CTA de la tarjeta de celebración siempre es blanco */
+.goal-cta { background: #ffffff !important; }
+.goal-card-close { color: #ffffff !important; }
+
+/* ==========================================================================
+   Utilidades heredadas
+   ========================================================================== */
 .no-scrollbar::-webkit-scrollbar,
-.scrollbar-none::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar,
-.scrollbar-none {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
+.scrollbar-none::-webkit-scrollbar { display: none; }
+.no-scrollbar, .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
 
-/* Barra de scroll delgada (modales) */
-.scrollbar-thin::-webkit-scrollbar {
-  width: 6px;
-}
-.scrollbar-thin::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.5);
-  border-radius: 9999px;
-}
-.scrollbar-thin {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
-}
+.scrollbar-thin::-webkit-scrollbar { width: 6px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.5); border-radius: 9999px; }
+.scrollbar-thin { scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.5) transparent; }
 
-/* Contenedor de scroll horizontal aislado para pestañas */
 .tabs-scroll-container {
   display: flex;
   gap: 0.25rem;
@@ -108,68 +490,129 @@ html, body {
   scroll-behavior: smooth;
 }
 
-.safe-top {
-  padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
-}
-.safe-bottom {
-  padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
-}
-.safe-left {
-  padding-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
-}
-.safe-right {
-  padding-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
-}
+.safe-top { padding-top: var(--sat); }
+.safe-bottom { padding-bottom: var(--sab); }
+.safe-left { padding-left: var(--sal); }
+.safe-right { padding-right: var(--sar); }
 
-/* Espacio inferior del contenido para no quedar bajo la tab bar + home indicator */
 .pb-safe-tabbar {
-  padding-bottom: calc(
-    6rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
-  );
+  padding-bottom: calc(6.5rem + var(--sab));
 }
-
 @media (min-width: 768px) {
-  .pb-safe-tabbar {
-    padding-bottom: 2.5rem;
-  }
+  .pb-safe-tabbar { padding-bottom: 2.5rem; }
 }
-
-/* ===== Accesibilidad ===== */
 
 /* Foco visible para navegación con teclado / switch control */
 :focus-visible {
-  outline: 2px solid var(--primary-accent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
-/* Respeto a "Reduce Motion" (iOS/Android/Web) */
+/* ==========================================================================
+   Skeleton Loaders - Cargas visuales consistentes
+   ========================================================================== */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--surface-muted) 25%,
+    var(--line) 50%,
+    var(--surface-muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-horizontal 1.4s ease-in-out infinite;
+  border-radius: var(--skeleton-radius, 12px);
+}
+
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--surface-muted) 25%,
+    var(--surface-solid) 45%,
+    var(--surface-muted) 65%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-horizontal 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer-horizontal {
+  0% { background-position: 100% 50%; }
+  100% { background-position: -100% 50%; }
+}
+
+.card-skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--skeleton-radius, 24px);
+  border: 1px solid var(--line);
+}
+
+.list-skeleton {
+  border-radius: var(--skeleton-radius, 16px);
+}
+
+.image-skeleton {
+  border-radius: var(--skeleton-radius, 18px);
+}
+
+.text-skeleton {
+  border-radius: var(--skeleton-radius, 8px);
+}
+
+.stat-skeleton {
+  border-radius: var(--skeleton-radius, 20px);
+  border: 1px solid var(--line);
+}
+
+.profile-skeleton {
+  border-radius: 9999px;
+}
+
+.grid-skeleton {
+  border-radius: var(--skeleton-radius, 20px);
+}
+
+.header-skeleton {
+  border-radius: var(--skeleton-radius, 16px);
+  height: 1.25rem;
+}
+
+.column-skeleton {
+  border-radius: var(--skeleton-radius, 8px);
+  height: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.table-row-skeleton {
+  border-radius: var(--skeleton-radius, 14px);
+}
+
+/* Reduced motion: conserva color y opacidad, elimina traslaciones y shimmer */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  .pressable:active {
+    transform: none;
+  }
+  .modern-knob {
+    transition: none;
+  }
+  .skeleton,
+  .shimmer {
+    animation: none;
+    background: var(--surface-muted);
   }
 }
 
-/* Enlace "Saltar al contenido" para lectores de pantalla */
 .skip-link {
   position: absolute;
   left: 0.75rem;
   top: -100px;
   z-index: 100;
   border-radius: 0.75rem;
-  background: #111827;
+  background: #1b1626;
   color: #ffffff;
   padding: 0.6rem 1rem;
   font-size: 0.75rem;
   font-weight: 700;
-  transition: top 0.15s ease;
+  transition: top 0.15s var(--ease-out);
 }
-.skip-link:focus {
-  top: calc(0.75rem + env(safe-area-inset-top));
-}
-
+.skip-link:focus { top: calc(0.75rem + var(--sat)); }

@@ -23,6 +23,7 @@ import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
 import { toast } from 'sonner'
 import type { ClosetCategory } from '../types'
+import { SkeletonLoader } from '../components/SkeletonLoader'
 
 // Paleta pastel suave para las tarjetas
 const pastelThemes: Record<string, { bg: string; text: string }> = {
@@ -258,9 +259,12 @@ export default function ClosetPage() {
 
       {/* Grid de Secciones */}
       {loading ? (
-        <div className="flex justify-center py-16">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-slate-800 dark:border-slate-700 dark:border-t-white" />
-        </div>
+        <section role="status" aria-label="Cargando categorías" className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4">
+          <SkeletonLoader type="card" height={140} className="rounded-3xl" />
+          <SkeletonLoader type="card" height={140} className="rounded-3xl" />
+          <SkeletonLoader type="card" height={140} className="rounded-3xl" />
+          <SkeletonLoader type="card" height={140} className="rounded-3xl" />
+        </section>
       ) : categories.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-200 bg-white/50 p-12 text-center dark:border-slate-800 dark:bg-slate-900/40">
           <Box size={36} className="mx-auto mb-2 text-slate-300 dark:text-slate-600" />
@@ -317,7 +321,7 @@ export default function ClosetPage() {
                     {cat.name}
                   </h3>
                   <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400 font-medium">
-                    <span>Ver subcategorías</span>
+                    <span>{cat.item_count || 0} elementos</span>
                     <ArrowRight2 size={12} />
                   </div>
                 </div>

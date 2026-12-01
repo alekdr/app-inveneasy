@@ -21,6 +21,7 @@ import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
 import { toast } from 'sonner'
 import type { ClosetSubcategory } from '../types'
+import { SkeletonLoader } from '../components/SkeletonLoader'
 
 export default function SubcategoriesPage() {
   const { categoryId } = useParams<{ categoryId: string }>()
@@ -138,7 +139,7 @@ export default function SubcategoriesPage() {
               {categoryName || 'Subcategorías'}
             </h2>
             <p className="text-xs text-slate-400">
-              {subcategories.length} subcategorías en esta sección
+              {subcategories.length} subcategorías · {subcategories.reduce((acc, s) => acc + (s.item_count || 0), 0)} elementos
             </p>
           </div>
         </div>
@@ -169,9 +170,11 @@ export default function SubcategoriesPage() {
 
       {/* Lista de Subcategorías */}
       {loading ? (
-        <div className="flex justify-center py-16">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-slate-800 dark:border-slate-700 dark:border-t-white" />
-        </div>
+        <section role="status" aria-label="Cargando subcategorías" className="flex flex-col gap-2.5">
+          <SkeletonLoader type="list" height={72} className="rounded-2xl" />
+          <SkeletonLoader type="list" height={72} className="rounded-2xl" />
+          <SkeletonLoader type="list" height={72} className="rounded-2xl" />
+        </section>
       ) : subcategories.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-200 bg-white/50 p-12 text-center dark:border-slate-800 dark:bg-slate-900/40">
           <Folder2 size={36} className="mx-auto mb-2 text-slate-300 dark:text-slate-600" />
@@ -198,7 +201,7 @@ export default function SubcategoriesPage() {
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                     {sub.name}
                   </h4>
-                  <p className="text-[11px] text-slate-400">Toca para abrir elementos</p>
+                  <p className="text-[11px] text-slate-400">{sub.item_count || 0} elementos</p>
                 </div>
               </div>
 

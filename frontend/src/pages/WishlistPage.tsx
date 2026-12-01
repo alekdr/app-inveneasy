@@ -24,6 +24,7 @@ import { confirmDialog } from '../stores/confirmStore'
 import { formatCurrency, getSavedCurrency, type CurrencyCode } from '../services/currency'
 import { toast } from 'sonner'
 import type { WishlistItem } from '../types'
+import { SkeletonLoader } from '../components/SkeletonLoader'
 
 export default function WishlistPage() {
   const [items, setItems] = useState<WishlistItem[]>([])
@@ -311,9 +312,12 @@ export default function WishlistPage() {
 
       {/* Grid de Cards: imagen arriba, nombre y precio abajo */}
       {loading ? (
-        <div className="flex justify-center py-16">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-slate-800" />
-        </div>
+        <section role="status" aria-label="Cargando deseos" className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4">
+          <SkeletonLoader type="card" height={200} className="rounded-3xl" />
+          <SkeletonLoader type="card" height={200} className="rounded-3xl" />
+          <SkeletonLoader type="card" height={200} className="rounded-3xl" />
+          <SkeletonLoader type="card" height={200} className="rounded-3xl" />
+        </section>
       ) : filtered.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-200 bg-white/50 p-12 text-center dark:border-slate-800 dark:bg-slate-900/40">
           <Heart size={36} className="mx-auto mb-2 text-slate-300 dark:text-slate-600" />
@@ -369,7 +373,7 @@ export default function WishlistPage() {
                     href={item.link_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="absolute left-3 top-3 flex h-8 w-8 items-center justify-center rounded-2xl border border-white/60 bg-white/80 text-slate-600 backdrop-blur-md hover:text-blue-600 dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300"
+                    className="absolute left-3 top-3 flex h-8 w-8 items-center justify-center rounded-2xl border border-white/60 bg-white/80 text-slate-600 backdrop-blur-md hover:text-[var(--accent)] dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300"
                   >
                     <OpenLink size={14} />
                   </a>

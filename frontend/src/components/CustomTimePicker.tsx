@@ -93,14 +93,14 @@ export default function CustomTimePicker({
         aria-label="Seleccionar hora de recordatorio"
         className={`flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-sm font-semibold transition-all ${
           isOpen
-            ? 'border-[#0084ff] ring-4 ring-[#0084ff]/10 bg-white dark:bg-slate-900 dark:border-[#0084ff]'
+            ? 'border-[var(--accent)] ring-4 ring-[var(--accent)]/10 bg-white dark:bg-slate-900 dark:border-[var(--accent)]'
             : 'border-slate-200/90 bg-slate-50/70 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-800/60'
         }`}
       >
         <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-200">
           <IoTimeOutline
             size={18}
-            className={isOpen ? 'text-[#0084ff]' : 'text-slate-400'}
+            className={isOpen ? 'text-[var(--accent)]' : 'text-slate-400'}
           />
           {value ? (
             <span className="font-bold tracking-tight text-slate-900 dark:text-white">
@@ -113,7 +113,7 @@ export default function CustomTimePicker({
         <IoChevronDown
           size={16}
           className={`text-slate-400 transition-transform duration-200 ${
-            isOpen ? 'rotate-180 text-[#0084ff]' : ''
+            isOpen ? 'rotate-180 text-[var(--accent)]' : ''
           }`}
         />
       </button>
@@ -134,7 +134,7 @@ export default function CustomTimePicker({
                 aria-label="Seleccionar período AM"
                 className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
                   selectedPeriod === 'AM'
-                    ? 'bg-[#0084ff] text-white shadow-xs'
+                    ? 'bg-[var(--accent)] text-white shadow-xs'
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
                 }`}
               >
@@ -147,7 +147,7 @@ export default function CustomTimePicker({
                 aria-label="Seleccionar período PM"
                 className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
                   selectedPeriod === 'PM'
-                    ? 'bg-[#0084ff] text-white shadow-xs'
+                    ? 'bg-[var(--accent)] text-white shadow-xs'
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
                 }`}
               >
@@ -175,7 +175,7 @@ export default function CustomTimePicker({
                       aria-label={`Seleccionar hora ${h}`}
                       className={`flex items-center justify-center rounded-xl py-1.5 text-xs font-bold transition-all ${
                         isSelected
-                          ? 'bg-[#0084ff] text-white shadow-xs'
+                          ? 'bg-[var(--accent)] text-white shadow-xs'
                           : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                       }`}
                     >
@@ -203,7 +203,7 @@ export default function CustomTimePicker({
                       aria-label={`Seleccionar minuto ${m}`}
                       className={`flex items-center justify-center rounded-xl py-1.5 text-xs font-bold transition-all ${
                         isSelected
-                          ? 'bg-[#0084ff] text-white shadow-xs'
+                          ? 'bg-[var(--accent)] text-white shadow-xs'
                           : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                       }`}
                     >
@@ -232,7 +232,7 @@ export default function CustomTimePicker({
               type="button"
               onClick={() => setIsOpen(false)}
               aria-label="Confirmar hora seleccionada"
-              className="inline-flex items-center gap-1 rounded-xl bg-[#0084ff] px-3 py-1 text-xs font-bold text-white transition hover:bg-blue-600 shadow-xs active:scale-95"
+              className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent)] px-3 py-1 text-xs font-bold text-white transition hover:brightness-95 shadow-xs active:scale-95"
             >
               <IoCheckmark size={14} />
               <span>Listo</span>

@@ -6,6 +6,7 @@ import {
   IoEyeOffSharp as EyeOff,
   IoLogInSharp as LogIn,
   IoPersonAddSharp as UserPlus,
+  IoSparklesOutline,
 } from 'react-icons/io5'
 
 export default function AuthPage() {
@@ -28,7 +29,7 @@ export default function AuthPage() {
         await signIn(email, password)
       } else {
         if (!displayName.trim()) {
-          setError('Ingresa tu nombre')
+          setError('Escribe tu nombre para continuar.')
           return
         }
         await signUp(email, password, displayName)
@@ -37,121 +38,121 @@ export default function AuthPage() {
     } catch (err: any) {
       const msg = err?.message || ''
       if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.toLowerCase().includes('fetch')) {
-        setError('No se pudo conectar con el servidor. Verifica tu conexión a internet o los servicios de Supabase.')
+        setError('No pudimos conectar. Revisa tu conexión e inténtalo de nuevo.')
       } else if (msg.includes('Invalid login credentials')) {
         setError('Correo o contraseña incorrectos.')
       } else if (msg.includes('User already registered')) {
-        setError('Este correo electrónico ya está registrado.')
+        setError('Este correo ya tiene una cuenta. Prueba a iniciar sesión.')
       } else if (msg.includes('Password should be at least')) {
         setError('La contraseña debe tener al menos 6 caracteres.')
       } else {
-        setError(msg || 'Error de autenticación')
+        setError(msg || 'No se pudo completar la acción. Inténtalo de nuevo.')
       }
     }
   }
 
   return (
-    <div className="flex min-h-[80dvh] flex-col items-center justify-center px-4">
-      {/* Logo */}
-      <div className="mb-8 text-center">
-        <h1 className="text-3xl font-bold text-violet-600 dark:text-violet-400">
-          InvenEasy
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Orden y crecimiento personal
-        </p>
-      </div>
+    <div className="relative flex min-h-[82dvh] flex-col items-center justify-center px-4 py-8">
+      <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto h-64 max-w-md rounded-full aurora-fill opacity-20 blur-[90px]" />
 
-      {/* Card del form */}
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-        <h2 className="mb-4 text-xl font-semibold text-slate-800 dark:text-slate-100">
-          {isLogin ? 'Iniciar sesión' : 'Crear cuenta'}
-        </h2>
+      <div className="relative w-full max-w-sm">
+        <div className="mb-7 text-center">
+          <div className="aurora-icon mx-auto mb-4 h-14 w-14 rounded-[20px] text-xl font-black">i</div>
+          <h1 className="display text-3xl font-bold text-[var(--text)]">InvenEasy</h1>
+          <p className="mt-1.5 text-xs font-medium text-[var(--text-muted)]">Orden y crecimiento personal</p>
+        </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          {/* Nombre (solo registro) */}
-          {!isLogin && (
-            <input
-              type="text"
-              placeholder="Tu nombre"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:focus:ring-violet-900"
-            />
-          )}
-
-          {/* Email */}
-          <input
-            type="email"
-            placeholder="correo@ejemplo.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:focus:ring-violet-900"
-          />
-
-          {/* Password */}
-          <div className="relative">
-            <input
-              type={showPassword ? 'text' : 'password'}
-              placeholder="Contraseña"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 pr-12 text-sm outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:focus:ring-violet-900"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-            >
-              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
+        <div className="glass-card p-6 md:p-7">
+          <div className="mb-5 flex items-center gap-2">
+            <IoSparklesOutline size={16} className="text-[var(--accent)]" />
+            <h2 className="display text-lg font-bold text-[var(--text)]">
+              {isLogin ? 'Iniciar sesión' : 'Crear cuenta'}
+            </h2>
           </div>
 
-          {/* Error */}
-          {error && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400">
-              {error}
-            </p>
-          )}
-
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-violet-700 active:scale-[0.98] disabled:opacity-50"
-          >
-            {loading ? (
-              <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-            ) : isLogin ? (
-              <>
-                <LogIn size={18} />
-                Entrar
-              </>
-            ) : (
-              <>
-                <UserPlus size={18} />
-                Crear cuenta
-              </>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+            {!isLogin && (
+              <div>
+                <label htmlFor="auth-name" className="eyebrow mb-1.5 block">Tu nombre</label>
+                <input
+                  id="auth-name"
+                  type="text"
+                  autoComplete="name"
+                  placeholder="Tu nombre"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="field"
+                />
+              </div>
             )}
-          </button>
-        </form>
 
-        {/* Toggle login/register */}
-        <p className="mt-4 text-center text-xs text-slate-400">
-          {isLogin ? '¿No tienes cuenta?' : '¿Ya tienes cuenta?'}{' '}
-          <button
-            onClick={() => {
-              setIsLogin(!isLogin)
-              setError('')
-            }}
-            className="font-semibold text-violet-600 hover:underline dark:text-violet-400"
-          >
-            {isLogin ? 'Regístrate' : 'Inicia sesión'}
-          </button>
-        </p>
+            <div>
+              <label htmlFor="auth-email" className="eyebrow mb-1.5 block">Correo</label>
+              <input
+                id="auth-email"
+                type="email"
+                autoComplete="email"
+                placeholder="correo@ejemplo.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="field"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="auth-password" className="eyebrow mb-1.5 block">Contraseña</label>
+              <div className="relative">
+                <input
+                  id="auth-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={isLogin ? 'current-password' : 'new-password'}
+                  placeholder="Contraseña (mín. 6 caracteres)"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={6}
+                  className="field pr-12"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="pressable absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-[var(--text-muted)]"
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <p role="alert" className="rounded-2xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3 py-2 text-xs font-semibold text-[var(--danger)]">
+                {error}
+              </p>
+            )}
+
+            <button type="submit" disabled={loading} className="pressable btn-primary mt-1 w-full py-3.5 text-sm">
+              {loading ? (
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+              ) : isLogin ? (
+                <><LogIn size={17} /> Entrar</>
+              ) : (
+                <><UserPlus size={17} /> Crear cuenta</>
+              )}
+            </button>
+          </form>
+
+          <p className="mt-5 text-center text-xs text-[var(--text-muted)]">
+            {isLogin ? '¿Aún no tienes cuenta?' : '¿Ya tienes una cuenta?'}{' '}
+            <button
+              type="button"
+              onClick={() => { setIsLogin((v) => !v); setError('') }}
+              className="font-bold text-[var(--accent)] hover:underline"
+            >
+              {isLogin ? 'Regístrate' : 'Inicia sesión'}
+            </button>
+          </p>
+        </div>
       </div>
     </div>
   )

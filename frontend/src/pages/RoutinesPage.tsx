@@ -17,6 +17,7 @@ import { triggerHaptic, scheduleRoutineNotification } from '../services/capacito
 import { toast } from 'sonner'
 import { isOnline, addToOfflineQueue } from '../services/offlineSync'
 import type { Routine, RoutineLog, RoutineWithStatus } from '../types'
+import { SkeletonLoader } from '../components/SkeletonLoader'
 
 export default function RoutinesPage() {
   const [routines, setRoutines] = useState<RoutineWithStatus[]>([])
@@ -315,9 +316,11 @@ export default function RoutinesPage() {
 
       {/* Lista de rutinas */}
       {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-slate-800 dark:border-slate-700 dark:border-t-white" />
-        </div>
+        <section role="status" aria-label="Cargando rutinas" className="flex flex-col gap-2.5">
+          <SkeletonLoader type="list" height={64} className="rounded-2xl" />
+          <SkeletonLoader type="list" height={64} className="rounded-2xl" />
+          <SkeletonLoader type="list" height={64} className="rounded-2xl" />
+        </section>
       ) : routines.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-200 bg-white/50 p-12 text-center text-xs text-slate-400 dark:border-slate-800 dark:bg-slate-900/40">
           No tienes rutinas registradas. Pulsa "Nueva rutina" para empezar.

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence } from 'motion/react'
 import {
   IoAddOutline,
   IoCheckmarkCircleOutline,
@@ -12,7 +13,9 @@ import { confirmDialog } from '../stores/confirmStore'
 import { triggerHaptic } from '../services/capacitor'
 import { toast } from 'sonner'
 import CustomDatePicker from '../components/CustomDatePicker'
+import GoalCompleteCard from '../components/GoalCompleteCard'
 import type { Goal, GoalType } from '../types'
+import { SkeletonLoader } from '../components/SkeletonLoader'
 
 type GoalFilter = 'all' | GoalType
 
@@ -96,6 +99,8 @@ export default function GoalsPage() {
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null)
   const [form, setForm] = useState<GoalForm>(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
+  const [celebrationGoal, setCelebrationGoal] = useState<Goal | null>(null)
+  const knownCompleted = useRef<Set<string> | null>(null)
 
   const loadGoals = async () => {
     setLoading(true)
@@ -130,6 +135,22 @@ export default function GoalsPage() {
   useEffect(() => {
     loadGoals()
   }, [])
+
+  // Celebración: sólo cuando una meta acaba de pasar a completada (nunca al cargar).
+  useEffect(() => {
+    if (loading) return
+    const completed = goals.filter((goal) => goal.is_completed)
+    if (knownCompleted.current === null) {
+      knownCompleted.current = new Set(completed.map((goal) => goal.id))
+      return
+    }
+    const fresh = completed.find((goal) => !knownCompleted.current!.has(goal.id))
+    if (fresh) {
+      setCelebrationGoal(fresh)
+      triggerHaptic()
+    }
+    knownCompleted.current = new Set(completed.map((goal) => goal.id))
+  }, [goals, loading])
 
   const summary = useMemo(() => {
     const total = goals.length
@@ -398,18 +419,26 @@ export default function GoalsPage() {
         </div>
       </div>
 
+      <AnimatePresence>
+        {celebrationGoal && (
+          <GoalCompleteCard
+            goal={celebrationGoal}
+            onClose={() => setCelebrationGoal(null)}
+            onOpen={() => {
+              openEditModal(celebrationGoal)
+              setCelebrationGoal(null)
+            }}
+          />
+        )}
+      </AnimatePresence>
+
       {/* List */}
       {loading ? (
-        <div
-          className="flex flex-col items-center justify-center gap-3 py-16"
-          role="status"
-          aria-live="polite"
-        >
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-slate-800 dark:border-slate-700 dark:border-t-white" />
-          <p className="text-xs font-medium text-slate-400">
-            Cargando metas...
-          </p>
-        </div>
+        <section role="status" aria-label="Cargando metas" className="flex flex-col gap-3">
+          <SkeletonLoader type="card" height={116} className="rounded-2xl" />
+          <SkeletonLoader type="card" height={116} className="rounded-2xl" />
+          <SkeletonLoader type="card" height={116} className="rounded-2xl" />
+        </section>
       ) : filteredGoals.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-200 bg-white/50 p-12 text-center dark:border-slate-800 dark:bg-slate-900/40">
           <IoFlagOutline

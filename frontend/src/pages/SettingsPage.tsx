@@ -14,8 +14,6 @@ import {
   IoFolderOpenOutline,
   IoAlertCircleOutline,
   IoCameraOutline,
-  IoToggle,
-  IoToggleOutline,
 } from 'react-icons/io5'
 import { useAuthStore } from '../stores/authStore'
 import { supabase } from '../services/supabase'
@@ -29,25 +27,27 @@ import { Camera } from '@capacitor/camera'
 import { syncScheduledReminders } from '../services/notifications'
 import { Capacitor } from '@capacitor/core'
 
-// Toggle visual reutilizable
+// Switch moderno tipo toggle: track + knob circular que se desliza.
 function SettingsToggle({ enabled, onToggle, label, sublabel }: {
   enabled: boolean; onToggle: () => void; label: string; sublabel?: string
 }) {
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={enabled}
+      aria-label={label}
       onClick={onToggle}
-      className="flex items-center justify-between w-full py-2.5 group"
+      className="flex w-full items-center justify-between gap-3 py-2.5"
     >
-      <div className="text-left">
+      <div className="min-w-0 text-left">
         <p className="text-xs font-bold text-slate-800 dark:text-white">{label}</p>
-        {sublabel && <p className="text-[10px] text-slate-400 font-medium">{sublabel}</p>}
+        {sublabel && <p className="text-[10px] font-medium text-slate-400">{sublabel}</p>}
       </div>
-      {enabled ? (
-        <IoToggle size={30} className="text-violet-600 dark:text-violet-400 shrink-0" />
-      ) : (
-        <IoToggleOutline size={30} className="text-slate-300 dark:text-slate-600 shrink-0" />
-      )}
+      <span className={`modern-toggle shrink-0 ${enabled ? 'is-on' : ''}`} aria-hidden="true">
+        <span className="modern-track" />
+        <span className="modern-knob" />
+      </span>
     </button>
   )
 }
@@ -62,7 +62,7 @@ export default function SettingsPage() {
   )
   const [savingProfile, setSavingProfile] = useState(false)
 
-  // ===== TEMA: solo light / dark, default light =====
+  // ===== TEMA: solo light / dark, default light (Figma de referencia) =====
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     return (localStorage.getItem('inven_theme') as 'light' | 'dark') || 'light'
   })
@@ -209,6 +209,7 @@ export default function SettingsPage() {
       root.classList.remove('dark')
       document.body?.classList.remove('dark')
     }
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', newTheme === 'dark' ? '#131319' : '#ffffff')
     toast.success(`Tema: ${newTheme === 'dark' ? 'Oscuro' : 'Claro'}`)
   }
 
@@ -436,7 +437,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={requestNotifPermission}
-            className="w-full mb-4 rounded-2xl bg-violet-600 py-3 text-xs font-bold text-white transition hover:bg-violet-700 active:scale-[0.98]"
+            className="w-full mb-4 rounded-2xl border border-slate-200/90 bg-white py-3 text-xs font-bold text-slate-800 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             Solicitar permiso de notificaciones
           </button>

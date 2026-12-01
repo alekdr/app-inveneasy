@@ -240,8 +240,10 @@ export default function CalendarPage() {
 
           {/* Cuadrícula de fechas */}
           {loading ? (
-            <div className="flex justify-center py-20">
-              <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-slate-800" />
+            <div role="status" aria-label="Cargando calendario" className="grid grid-cols-7 gap-1.5">
+              {Array.from({ length: 35 }).map((_, idx) => (
+                <div key={idx} className="skeleton aspect-square rounded-2xl" />
+              ))}
             </div>
           ) : (
             <div className="grid grid-cols-7 gap-1.5 select-none">
@@ -266,7 +268,7 @@ export default function CalendarPage() {
                     }}
                     className={`relative flex aspect-square flex-col justify-between p-2 rounded-2xl border transition-all text-left group ${
                       isSelected
-                        ? 'border-[#0084ff] bg-[#0084ff]/10 ring-2 ring-[#0084ff] dark:border-[#0084ff]'
+                        ? 'border-[var(--accent)] bg-[var(--accent)]/10 ring-2 ring-[var(--accent)] dark:border-[var(--accent)]'
                         : 'border-slate-100 hover:border-slate-300 bg-slate-50/50 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-slate-800/40 dark:hover:border-slate-700'
                     }`}
                   >
@@ -274,7 +276,7 @@ export default function CalendarPage() {
                     <span
                       className={`text-xs font-bold leading-none ${
                         isSelected
-                          ? 'text-[#0084ff]'
+                          ? 'text-[var(--accent)]'
                           : isCurrentToday
                           ? 'text-emerald-600 dark:text-emerald-400 font-extrabold'
                           : 'text-slate-700 dark:text-slate-200'
@@ -319,7 +321,7 @@ export default function CalendarPage() {
             {/* Botón flotante (+) para agregar evento */}
             <button
               onClick={() => setIsModalOpen(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#0084ff] text-white shadow-xs transition hover:bg-blue-600 active:scale-95"
+              className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--accent)] text-white shadow-xs transition hover:brightness-95 active:scale-95"
             >
               <Add size={20} />
             </button>
@@ -440,7 +442,7 @@ export default function CalendarPage() {
                   onChange={(e) => setTitle(e.target.value)}
                   required
                   autoFocus
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold outline-none focus:border-[#0084ff] focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold outline-none focus:border-[var(--accent)] focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
 
@@ -483,7 +485,7 @@ export default function CalendarPage() {
                   placeholder="Detalles adicionales..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold outline-none focus:border-[#0084ff] focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold outline-none focus:border-[var(--accent)] focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
 
@@ -498,7 +500,7 @@ export default function CalendarPage() {
                 <button
                   type="submit"
                   disabled={saving || !title.trim()}
-                  className="flex-1 rounded-2xl bg-[#0084ff] py-3 text-xs font-bold text-white transition hover:bg-blue-600 disabled:opacity-50"
+                  className="flex-1 rounded-2xl bg-[var(--accent)] py-3 text-xs font-bold text-white transition hover:brightness-95 disabled:opacity-50"
                 >
                   {saving ? 'Guardando...' : 'Crear'}
                 </button>

@@ -20,11 +20,23 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 export async function fetchCategories() {
   const { data, error } = await supabase
     .from('closet_categories')
-    .select('*')
+    .select(`
+      *,
+      closet_subcategories (
+        id,
+        closet_items (id)
+      )
+    `)
     .order('sort_order', { ascending: true })
 
   if (error) throw error
-  return data
+
+  // Calcular el total de items por categoría
+  return (data || []).map((cat: any) => ({
+    ...cat,
+    item_count: cat.closet_subcategories?.reduce((acc: number, sub: any) => 
+      acc + (sub.closet_items?.length || 0), 0) || 0
+  }))
 }
 
 export async function createCategory(name: string) {
@@ -71,12 +83,20 @@ export async function deleteCategory(categoryId: string) {
 export async function fetchSubcategories(categoryId: string) {
   const { data, error } = await supabase
     .from('closet_subcategories')
-    .select('*')
+    .select(`
+      *,
+      closet_items (id)
+    `)
     .eq('category_id', categoryId)
     .order('sort_order', { ascending: true })
 
   if (error) throw error
-  return data
+
+  // Calcular el total de items por subcategoría
+  return (data || []).map((sub: any) => ({
+    ...sub,
+    item_count: sub.closet_items?.length || 0
+  }))
 }
 
 export async function createSubcategory(categoryId: string, name: string) {

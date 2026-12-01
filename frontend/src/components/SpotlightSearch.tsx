@@ -232,24 +232,27 @@ export default function SpotlightSearch({ isOpen, onClose }: SpotlightSearchProp
   }, {})
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/60 backdrop-blur-xs p-4 pt-16 sm:pt-24 animate-in fade-in" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/70 p-4 pt-16 backdrop-blur-sm sm:pt-24" onClick={onClose}>
       <div
-        className="w-full max-w-lg rounded-3xl border border-slate-200/80 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Buscar en InvenEasy"
+        className="w-full max-w-lg overflow-hidden rounded-[28px] border border-[var(--line-strong)] bg-[var(--bg-elevated)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input */}
-        <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
-          <IoSearchOutline size={20} className="text-slate-400 shrink-0" />
+        <div className="flex items-center gap-3 border-b border-[var(--line)] px-5 py-4">
+          <IoSearchOutline size={20} className="shrink-0 text-[var(--accent)]" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar prendas, gastos, hábitos, rutinas, calendario o deseos..."
-            className="flex-1 bg-transparent text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 dark:text-white"
+            placeholder="Busca prendas, gastos, hábitos, recetas…"
+            className="flex-1 bg-transparent text-sm font-medium text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]"
           />
           {query && (
-            <button type="button" onClick={() => { setQuery(''); setResults([]) }} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <button type="button" onClick={() => { setQuery(''); setResults([]) }} className="pressable rounded-lg p-1 text-[var(--text-muted)]" aria-label="Limpiar búsqueda">
               <IoCloseOutline size={18} />
             </button>
           )}
@@ -258,16 +261,16 @@ export default function SpotlightSearch({ isOpen, onClose }: SpotlightSearchProp
         {/* Results */}
         <div className="max-h-[60vh] overflow-y-auto">
           {loading && (
-            <div className="flex items-center justify-center py-8">
-              <div className="h-5 w-5 animate-spin rounded-full border-2 border-violet-200 border-t-violet-600" />
+            <div className="flex items-center justify-center py-8" role="status" aria-label="Buscando">
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--accent)]/30 border-t-[var(--accent)]" />
             </div>
           )}
 
           {!loading && results.length === 0 && query.trim().length > 0 && (
             <div className="flex flex-col items-center py-10 text-center">
-              <IoSearchOutline size={32} className="text-slate-300 dark:text-slate-600 mb-2" />
-              <p className="text-xs font-bold text-slate-500 dark:text-slate-400">Sin resultados para "{query}"</p>
-              <p className="text-[10px] text-slate-400 mt-1">Intenta con otra palabra clave o verifica la ortografía</p>
+              <IoSearchOutline size={32} className="mb-2 text-[var(--text-muted)]" />
+              <p className="text-xs font-bold text-[var(--text)]">Sin resultados para "{query}"</p>
+              <p className="mt-1 text-[10px] text-[var(--text-muted)]">Prueba con otra palabra o revisa la ortografía</p>
             </div>
           )}
 
@@ -275,24 +278,24 @@ export default function SpotlightSearch({ isOpen, onClose }: SpotlightSearchProp
             const config = sectionConfig[section as keyof typeof sectionConfig]
             return (
               <div key={section}>
-                <div className="flex items-center gap-2 px-5 py-2.5 bg-slate-50/80 dark:bg-slate-800/40">
-                  <span className={config.color}>{config.icon}</span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{config.label}</span>
+                <div className="flex items-center gap-2 bg-[var(--surface-muted)] px-5 py-2.5">
+                  <span className="text-[var(--accent)]">{config.icon}</span>
+                  <span className="eyebrow">{config.label}</span>
                 </div>
                 {items.map((result) => (
                   <button
                     key={result.id}
                     type="button"
                     onClick={() => handleResultClick(result)}
-                    className="flex w-full items-center justify-between px-5 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                    className="pressable flex w-full items-center justify-between border-b border-[var(--line)] px-5 py-3 text-left hover:bg-[var(--surface-muted)]"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-slate-800 dark:text-white truncate">{result.title}</p>
+                      <p className="truncate text-xs font-bold text-[var(--text)]">{result.title}</p>
                       {result.subtitle && (
-                        <p className="text-[10px] text-slate-400 font-medium truncate">{result.subtitle}</p>
+                        <p className="truncate text-[10px] font-medium text-[var(--text-muted)]">{result.subtitle}</p>
                       )}
                     </div>
-                    <IoArrowForward size={14} className="text-slate-300 dark:text-slate-600 shrink-0 ml-2" />
+                    <IoArrowForward size={14} className="ml-2 shrink-0 text-[var(--text-muted)]" />
                   </button>
                 ))}
               </div>
@@ -301,8 +304,8 @@ export default function SpotlightSearch({ isOpen, onClose }: SpotlightSearchProp
 
           {!loading && query.trim().length === 0 && (
             <div className="flex flex-col items-center py-10 text-center">
-              <IoSearchOutline size={32} className="text-slate-200 dark:text-slate-700 mb-2" />
-              <p className="text-xs text-slate-400 font-medium">Empieza a escribir para buscar</p>
+              <IoSearchOutline size={32} className="mb-2 text-[var(--text-muted)]" />
+              <p className="text-xs font-medium text-[var(--text-muted)]">Escribe para buscar en todos tus espacios</p>
             </div>
           )}
         </div>

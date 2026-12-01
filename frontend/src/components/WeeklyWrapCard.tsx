@@ -120,7 +120,7 @@ export default function WeeklyWrapCard() {
   // Mostrar los domingos por la noche (o si hay datos relevantes para revisar)
   // Siempre visible los domingos, o con badge si el usuario quiere inspeccionar
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-violet-200/90 bg-gradient-to-br from-[#f2efff] via-[#f7f5ff] to-white p-5 shadow-xs transition-all dark:border-violet-900/40 dark:from-[#1d1b2e] dark:via-[#181622] dark:to-[#121214]">
+    <div className="aurora-soft relative overflow-hidden rounded-[28px] p-5">
       {/* Botón cerrar */}
       <button
         onClick={handleDismiss}

@@ -26,11 +26,10 @@ export function RubberSegment<T extends string>({
           <button
             key={option.id}
             onClick={() => onChange(option.id)}
-            className={`relative flex flex-1 items-center justify-center gap-2 rounded-xl py-2 text-xs font-bold transition-colors select-none ${
-              isSelected
+            className={`relative flex flex-1 items-center justify-center gap-2 rounded-xl py-2 text-xs font-bold transition-colors select-none ${isSelected
                 ? 'text-violet-600 dark:text-white'
                 : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
-            }`}
+              }`}
           >
             {isSelected && (
               <motion.div

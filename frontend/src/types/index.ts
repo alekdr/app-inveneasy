@@ -16,6 +16,7 @@ export interface ClosetCategory {
   icon_url: string | null
   sort_order: number
   created_at: string
+  item_count?: number
 }
 
 export interface ClosetSubcategory {
@@ -26,6 +27,7 @@ export interface ClosetSubcategory {
   icon_url: string | null
   sort_order: number
   created_at: string
+  item_count?: number
 }
 
 export interface ClosetItem {

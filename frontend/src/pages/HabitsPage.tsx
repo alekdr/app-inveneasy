@@ -21,6 +21,7 @@ import { confirmDialog } from '../stores/confirmStore'
 import { toast } from 'sonner'
 import { isOnline, addToOfflineQueue } from '../services/offlineSync'
 import type { HabitWithProgress } from '../types'
+import { SkeletonLoader } from '../components/SkeletonLoader'
 
 const PRESET_TEMPLATES = [
   { name: 'Beber 2L de Agua', unit: 'vasos', target: 8, is_measurable: true, color: '#38bdf8' },
@@ -293,9 +294,12 @@ export default function HabitsPage() {
 
       {/* Lista de Hábitos */}
       {loading ? (
-        <div className="flex justify-center py-16">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-slate-800" />
-        </div>
+        <section role="status" aria-label="Cargando hábitos" className="flex flex-col gap-2.5">
+          <SkeletonLoader type="list" height={72} className="rounded-2xl" />
+          <SkeletonLoader type="list" height={72} className="rounded-2xl" />
+          <SkeletonLoader type="list" height={72} className="rounded-2xl" />
+          <SkeletonLoader type="list" height={72} className="rounded-2xl" />
+        </section>
       ) : habits.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-200 bg-white/50 p-12 text-center dark:border-slate-800 dark:bg-slate-900/40">
           <Flame size={36} className="mx-auto mb-2 text-slate-300 dark:text-slate-600" />

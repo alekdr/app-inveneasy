@@ -18,6 +18,7 @@ import { uploadImage, getUploadErrorMessage } from '../services/api'
 import { takePhoto, triggerHaptic } from '../services/capacitor'
 import { toast } from 'sonner'
 import type { RecipeCategory, RecipeDifficulty, RecipeIngredient } from '../types'
+import { SkeletonLoader } from '../components/SkeletonLoader'
 
 const UNIT_OPTIONS = ['', 'g', 'kg', 'ml', 'l', 'taza', 'cda', 'cdta', 'unidad', 'pizca', 'al gusto']
 
@@ -219,14 +220,11 @@ export default function RecipeFormPage() {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-24">
-        <div
-          role="status"
-          aria-live="polite"
-          className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-slate-800"
-        >
-          <span className="sr-only">Cargando receta...</span>
-        </div>
+      <div role="status" aria-live="polite" aria-label="Cargando receta" className="flex flex-col gap-5">
+        <SkeletonLoader type="header" height={40} className="w-40 rounded-2xl" />
+        <SkeletonLoader type="card" height={180} className="rounded-3xl" />
+        <SkeletonLoader type="list" height={80} className="rounded-2xl" />
+        <SkeletonLoader type="list" height={80} className="rounded-2xl" />
       </div>
     )
   }

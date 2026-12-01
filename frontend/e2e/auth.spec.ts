@@ -10,9 +10,9 @@ test.describe('Auth', () => {
     // Título de la marca
     await expect(page.getByText('InvenEasy').first()).toBeVisible({ timeout: 15_000 })
 
-    // Formulario de login (si no hay sesión guardada)
+    // Formulario de login (si no hay sesión guardada) o saludo del dashboard
     const loginHeading = page.getByRole('heading', { name: 'Iniciar sesión' })
-    const dashboardHeading = page.getByRole('heading', { name: 'Hola de nuevo' })
+    const dashboardHeading = page.getByRole('heading', { name: /hola de nuevo|buenos días|buenas tardes|buenas noches/i })
 
     await expect(loginHeading.or(dashboardHeading)).toBeVisible({ timeout: 15_000 })
   })
