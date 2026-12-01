@@ -32,6 +32,7 @@ let pushInitialized = false
 
 export async function initPushNotifications(): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) return false
+  if (!Capacitor.isPluginAvailable('PushNotifications')) return false
   if (pushInitialized) return true
 
   try {
