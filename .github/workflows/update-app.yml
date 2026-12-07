@@ -9,6 +9,7 @@ on:
       - 'frontend/public/**'
       - 'frontend/index.html'
       - 'frontend/vite.config.ts'
+      - '.github/workflows/update-app.yml'
   workflow_dispatch:
     inputs:
       channel:
@@ -22,7 +23,7 @@ on:
 
 concurrency:
   group: otakit-ota-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   ota-update:
@@ -30,6 +31,21 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: 🔐 Validar secretos de OtaKit
+        env:
+          OTAKIT_TOKEN: ${{ secrets.OTAKIT_TOKEN }}
+          OTAKIT_APP_ID: ${{ secrets.OTAKIT_APP_ID }}
+        run: |
+          if [ -z "$OTAKIT_TOKEN" ]; then
+            echo "::error::El secret OTAKIT_TOKEN no está configurado en GitHub."
+            exit 1
+          fi
+          if [ -z "$OTAKIT_APP_ID" ]; then
+            echo "::error::El secret OTAKIT_APP_ID no está configurado en GitHub."
+            exit 1
+          fi
+          echo "✅ Secretos OTAKIT_TOKEN y OTAKIT_APP_ID verificados."
+
       - name: 📥 Clonar repositorio
         uses: actions/checkout@v4
 
@@ -44,6 +60,10 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      - name: 🔎 Verificar TypeScript
+        working-directory: frontend
+        run: npx tsc -b
+
       - name: 🔨 Compilar aplicación React (Vite)
         working-directory: frontend
         env:
@@ -55,27 +75,31 @@ jobs:
           VITE_CLOUDINARY_API_SECRET: ${{ secrets.VITE_CLOUDINARY_API_SECRET || 'vlBTMt3CKLKtc0-7w6c9nkLYbWs' }}
         run: npm run build
 
-      - name: 🚀 Subir y publicar Bundle en OtaKit
-        working-directory: frontend
+      - name: ✅ Verificar archivos de salida
+        run: |
+          if [ ! -f "frontend/dist/index.html" ]; then
+            echo "::error::No se encontró frontend/dist/index.html tras la compilación."
+            exit 1
+          fi
+          echo "✅ Bundle compilado en frontend/dist:"
+          ls -lh frontend/dist
+
+      - name: 🚀 Publicar Bundle en OtaKit
         env:
           OTAKIT_TOKEN: ${{ secrets.OTAKIT_TOKEN }}
+          OTAKIT_APP_ID: ${{ secrets.OTAKIT_APP_ID }}
         run: |
-          if [ -z "$OTAKIT_TOKEN" ]; then
-            echo "::warning::El secret OTAKIT_TOKEN no está configurado en el repositorio de GitHub."
-            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-              echo "❌ Error: Se disparó el despliegue manual pero falta OTAKIT_TOKEN."
-              exit 1
-            else
-              echo "⏭️ Omitiendo subida a OtaKit en push automático."
-              exit 0
-            fi
-          fi
-
           CHANNEL="${{ inputs.channel || 'production' }}"
+          echo "Publicando actualización OTA (commit ${GITHUB_SHA::7}) en canal: $CHANNEL"
           if [ "$CHANNEL" = "production" ]; then
-            echo "Publicando actualización en canal base (production)..."
-            npx -y @otakit/cli@latest upload ./dist --release --token "$OTAKIT_TOKEN"
+            npx --yes @otakit/cli@latest upload ./frontend/dist \
+              --app-id "$OTAKIT_APP_ID" \
+              --package-json ./frontend/package.json \
+              --release
           else
-            echo "Publicando actualización en canal: $CHANNEL..."
-            npx -y @otakit/cli@latest upload ./dist --release "$CHANNEL" --token "$OTAKIT_TOKEN"
+            npx --yes @otakit/cli@latest upload ./frontend/dist \
+              --app-id "$OTAKIT_APP_ID" \
+              --package-json ./frontend/package.json \
+              --release "$CHANNEL"
           fi
+          echo "✅ Publicación en OtaKit completada."
