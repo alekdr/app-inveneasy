@@ -47,7 +47,7 @@ jobs:
           echo "✅ Secretos OTAKIT_TOKEN y OTAKIT_APP_ID verificados."
 
       - name: 📥 Clonar repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
