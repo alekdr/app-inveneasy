@@ -1,4 +1,4 @@
-name: Deploy OTA Update (Capgo)
+name: Deploy OTA Update (OtaKit)
 
 on:
   push:
@@ -12,14 +12,21 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: 'Canal de distribución en Capgo'
+        description: 'Canal de distribución en OtaKit (production o beta)'
         required: true
         default: 'production'
-        type: string
+        type: choice
+        options:
+          - production
+          - beta
+
+concurrency:
+  group: otakit-ota-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   ota-update:
-    name: Publicar Actualización OTA en Capgo
+    name: Publicar Actualización OTA en OtaKit
     runs-on: ubuntu-latest
 
     steps:
@@ -48,28 +55,27 @@ jobs:
           VITE_CLOUDINARY_API_SECRET: ${{ secrets.VITE_CLOUDINARY_API_SECRET || 'vlBTMt3CKLKtc0-7w6c9nkLYbWs' }}
         run: npm run build
 
-      - name: 🚀 Subir Bundle a Capgo (OTA)
+      - name: 🚀 Subir y publicar Bundle en OtaKit
         working-directory: frontend
         env:
-          CAPGO_TOKEN: ${{ secrets.CAPGO_TOKEN }}
+          OTAKIT_TOKEN: ${{ secrets.OTAKIT_TOKEN }}
         run: |
-          if [ -z "$CAPGO_TOKEN" ]; then
-            echo "::warning::El secret CAPGO_TOKEN no está configurado en el repositorio de GitHub."
-            echo "Para habilitar actualizaciones OTA automáticas, ve a Configuración de tu repositorio > Secrets and variables > Actions y agrega CAPGO_TOKEN."
+          if [ -z "$OTAKIT_TOKEN" ]; then
+            echo "::warning::El secret OTAKIT_TOKEN no está configurado en el repositorio de GitHub."
             if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-              echo "❌ Error: Se disparó el despliegue manual pero falta CAPGO_TOKEN."
+              echo "❌ Error: Se disparó el despliegue manual pero falta OTAKIT_TOKEN."
               exit 1
             else
-              echo "⏭️ Omitiendo subida a Capgo en push automático (no fallará la compilación)."
+              echo "⏭️ Omitiendo subida a OtaKit en push automático."
               exit 0
             fi
           fi
-          
+
           CHANNEL="${{ inputs.channel || 'production' }}"
-          echo "Publicando actualización en el canal: $CHANNEL..."
-          npx @capgo/cli bundle upload com.founders.inveneasy \
-            --apikey "$CAPGO_TOKEN" \
-            --channel "$CHANNEL" \
-            --path dist \
-            --auto-bump \
-            --fail-on-incompatible
+          if [ "$CHANNEL" = "production" ]; then
+            echo "Publicando actualización en canal base (production)..."
+            npx -y @otakit/cli@latest upload ./dist --release --token "$OTAKIT_TOKEN"
+          else
+            echo "Publicando actualización en canal: $CHANNEL..."
+            npx -y @otakit/cli@latest upload ./dist --release "$CHANNEL" --token "$OTAKIT_TOKEN"
+          fi

@@ -17,7 +17,10 @@ import {
 import BottomTabBar from './BottomTabBar'
 import SpotlightSearch from './SpotlightSearch'
 import ConfirmModal from './ConfirmModal'
+import OtaUpdateModal from './OtaUpdateModal'
+import SyncStatusBadge from './SyncStatusBadge'
 import { confirmDialog } from '../stores/confirmStore'
+import { getPendingCount } from '../services/offline'
 import { useAuthStore } from '../stores/authStore'
 import { Toaster, toast } from 'sonner'
 import { motion } from 'motion/react'
@@ -61,9 +64,13 @@ export default function AppLayout() {
   }, [])
 
   const handleSignOut = async () => {
+    const pendingCount = user?.id ? await getPendingCount(user.id) : 0
     const ok = await confirmDialog({
       title: 'Cerrar sesión',
-      message: '¿Cerramos la sesión? Tus datos siguen guardados en este dispositivo.',
+      message:
+        pendingCount > 0
+          ? `Tienes ${pendingCount} cambio${pendingCount === 1 ? '' : 's'} pendiente${pendingCount === 1 ? '' : 's'} sin sincronizar. Si cierras sesión ahora podrían no subirse hasta que vuelvas a entrar.`
+          : '¿Cerramos la sesión? Tus datos siguen guardados en este dispositivo.',
       confirmText: 'Cerrar sesión',
       danger: true,
     })
@@ -158,10 +165,13 @@ export default function AppLayout() {
 
       {/* ============================ CONTENEDOR PRINCIPAL ============================ */}
       <div className="relative z-10 flex flex-1 flex-col min-w-0 overflow-x-hidden">
+        <div className="safe-top flex justify-end px-4 pt-3 md:px-8 lg:px-12 max-w-6xl w-full mx-auto">
+          <SyncStatusBadge />
+        </div>
         <main
           id="main-content"
           tabIndex={-1}
-          className="pb-safe-tabbar flex-1 px-4 py-5 md:px-8 md:py-8 lg:px-12 max-w-6xl w-full mx-auto min-w-0"
+          className="pb-safe-tabbar flex-1 px-4 py-3 md:px-8 md:py-5 lg:px-12 max-w-6xl w-full mx-auto min-w-0"
         >
           <Outlet />
         </main>
@@ -171,6 +181,7 @@ export default function AppLayout() {
 
       <SpotlightSearch isOpen={isSpotlightOpen} onClose={() => setIsSpotlightOpen(false)} />
       <ConfirmModal />
+      <OtaUpdateModal />
     </div>
   )
 }

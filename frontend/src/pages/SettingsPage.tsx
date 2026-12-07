@@ -116,11 +116,12 @@ export default function SettingsPage() {
   }
 
   useEffect(() => {
-    const updateStatus = () => {
+    const updateStatus = async () => {
       setOnlineStatus(isOnline())
-      setQueueCount(getOfflineQueue().length)
+      const queue = await getOfflineQueue()
+      setQueueCount(queue.length)
     }
-    updateStatus()
+    void updateStatus()
     window.addEventListener('online', updateStatus)
     window.addEventListener('offline', updateStatus)
 
@@ -249,7 +250,8 @@ export default function SettingsPage() {
     try {
       await triggerHaptic()
       const count = await syncOfflineQueue()
-      setQueueCount(getOfflineQueue().length)
+      const remaining = await getOfflineQueue()
+      setQueueCount(remaining.length)
       if (count === 0) {
         toast.info('No hay cambios pendientes por sincronizar')
       }
@@ -397,11 +399,10 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => handleThemeChange('light')}
-            className={`flex flex-col items-center gap-2 rounded-2xl border p-4 text-center transition ${
-              theme === 'light'
+            className={`flex flex-col items-center gap-2 rounded-2xl border p-4 text-center transition ${theme === 'light'
                 ? 'border-violet-600 bg-violet-50/50 text-violet-700 dark:border-violet-500 dark:bg-violet-950/30 dark:text-violet-300 font-bold'
                 : 'border-slate-200/80 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400'
-            }`}
+              }`}
           >
             <IoSunnyOutline size={22} />
             <span className="text-xs">Claro</span>
@@ -409,11 +410,10 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => handleThemeChange('dark')}
-            className={`flex flex-col items-center gap-2 rounded-2xl border p-4 text-center transition ${
-              theme === 'dark'
+            className={`flex flex-col items-center gap-2 rounded-2xl border p-4 text-center transition ${theme === 'dark'
                 ? 'border-violet-600 bg-violet-50/50 text-violet-700 dark:border-violet-500 dark:bg-violet-950/30 dark:text-violet-300 font-bold'
                 : 'border-slate-200/80 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400'
-            }`}
+              }`}
           >
             <IoMoonOutline size={22} />
             <span className="text-xs">Oscuro</span>
@@ -563,11 +563,10 @@ export default function SettingsPage() {
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">Estado de Sincronización</h3>
           </div>
           <span
-            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
-              onlineStatus
+            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${onlineStatus
                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
                 : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-            }`}
+              }`}
           >
             {onlineStatus ? 'Conectado' : 'Sin conexión'}
           </span>

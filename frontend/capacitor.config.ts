@@ -21,16 +21,12 @@ const config: CapacitorConfig = {
     backgroundColor: '#fbfaf8'
   },
   plugins: {
-    CapacitorUpdater: {
-      autoUpdate: 'always',
-      channel: 'production',
-      resetWhenUpdate: true,
-      autoDeleteFailed: true,
-      // IMPORTANTE: se mantiene el appId registrado en Capgo para no romper OTA
-      appId: 'com.founders.inveneasy',
-      version: '0.0.0',
-      defaultChannel: 'production',
-      autoSplashscreen: true
+    OtaKit: {
+      appId: 'd0d301c7-0741-4cef-b73d-d3a84056ed80',
+      appReadyTimeout: 10000,
+      launchPolicy: 'shadow',
+      resumePolicy: 'shadow',
+      checkInterval: 600000
     },
     LocalNotifications: {
       smallIcon: 'ic_stat_icon_config_sample',

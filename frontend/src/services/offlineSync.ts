@@ -1,94 +1,83 @@
 import { supabase } from './supabase'
-import { toast } from 'sonner'
+import {
+  clearUserQueue,
+  enqueueOperation,
+  getOnlineStatus,
+  getPendingOperations,
+  initSyncEngine,
+  refreshPendingCount,
+  runSync,
+} from './offline'
+import type { SyncActionType } from './offline'
 
 export interface OfflineAction {
   id: string
   table: string
   action: 'insert' | 'upsert' | 'delete'
-  payload: any
-  options?: any
+  payload: Record<string, unknown>
+  options?: Record<string, unknown>
   timestamp: number
 }
 
-const OFFLINE_QUEUE_KEY = 'inven_offline_queue'
-
 export function isOnline(): boolean {
-  return typeof navigator !== 'undefined' ? navigator.onLine : true
+  return getOnlineStatus()
 }
 
-export function getOfflineQueue(): OfflineAction[] {
-  try {
-    const raw = localStorage.getItem(OFFLINE_QUEUE_KEY)
-    return raw ? JSON.parse(raw) : []
-  } catch {
-    return []
-  }
+export async function getOfflineQueue(): Promise<OfflineAction[]> {
+  const { data } = await supabase.auth.getUser()
+  const userId = data.user?.id
+  if (!userId) return []
+  const ops = await getPendingOperations(userId)
+  return ops.map((op) => ({
+    id: op.id,
+    table: op.table,
+    action: (op.action === 'update' ? 'upsert' : op.action) as OfflineAction['action'],
+    payload: op.payload,
+    options: op.options,
+    timestamp: Date.parse(op.created_at) || Date.now(),
+  }))
 }
 
-export function addToOfflineQueue(action: Omit<OfflineAction, 'id' | 'timestamp'>): void {
-  const queue = getOfflineQueue()
-  const newAction: OfflineAction = {
-    ...action,
-    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-    timestamp: Date.now(),
-  }
-  queue.push(newAction)
-  localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue))
-}
-
-export function clearOfflineQueue(): void {
-  localStorage.removeItem(OFFLINE_QUEUE_KEY)
-}
-
-/**
- * Procesa y sincroniza todas las acciones guardadas offline en Supabase
- */
-export async function syncOfflineQueue(): Promise<number> {
-  if (!isOnline()) return 0
-  const queue = getOfflineQueue()
-  if (queue.length === 0) return 0
-
-  const remaining: OfflineAction[] = []
-  let syncedCount = 0
-
-  for (const item of queue) {
+export async function addToOfflineQueue(action: {
+  table: string
+  action: SyncActionType
+  payload: Record<string, unknown>
+  options?: Record<string, unknown>
+  user_id?: string
+}): Promise<void> {
+  let userId = action.user_id || (typeof action.payload.user_id === 'string' ? action.payload.user_id : '')
+  if (!userId) {
     try {
-      if (item.action === 'insert') {
-        const { error } = await supabase.from(item.table).insert(item.payload)
-        if (error) throw error
-      } else if (item.action === 'upsert') {
-        const { error } = await supabase.from(item.table).upsert(item.payload, item.options)
-        if (error) throw error
-      } else if (item.action === 'delete') {
-        const { error } = await supabase.from(item.table).delete().match(item.payload)
-        if (error) throw error
-      }
-      syncedCount++
-    } catch (err) {
-      console.warn(`Error sincronizando elemento en ${item.table}:`, err)
-      remaining.push(item)
+      const { data } = await supabase.auth.getUser()
+      userId = data.user?.id ?? ''
+    } catch {
+      userId = ''
     }
   }
+  if (!userId) return
 
-  localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(remaining))
-
-  if (syncedCount > 0) {
-    toast.success(`Conexión restaurada: ${syncedCount} cambios sincronizados con la nube ☁️`)
-  }
-
-  return syncedCount
+  await enqueueOperation({
+    user_id: userId,
+    table: action.table,
+    action: action.action,
+    payload: action.payload,
+    options: action.options,
+  })
+  await refreshPendingCount(userId)
 }
 
-// Inicializador de escuchas para eventos de red
+export async function clearOfflineQueue(): Promise<void> {
+  const { data } = await supabase.auth.getUser()
+  const userId = data.user?.id
+  if (!userId) return
+  await clearUserQueue(userId)
+  await refreshPendingCount(userId)
+}
+
+export async function syncOfflineQueue(): Promise<number> {
+  return runSync()
+}
+
 export function initOfflineSyncListener(): void {
-  if (typeof window === 'undefined') return
-
-  window.addEventListener('online', () => {
-    toast.info('Conexión a internet recuperada. Sincronizando datos...')
-    syncOfflineQueue()
-  })
-
-  window.addEventListener('offline', () => {
-    toast.warning('Modo sin conexión activado. Tus cambios se guardarán localmente.')
-  })
+  initSyncEngine()
 }

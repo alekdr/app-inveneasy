@@ -16,6 +16,7 @@ from app.api import (
     notifications,
     recipes,
     routines,
+    sync,
     wishlist,
 )
 
@@ -63,6 +64,7 @@ app.include_router(finances.router)
 app.include_router(habits.router)
 app.include_router(calendar.router)
 app.include_router(wishlist.router)
+app.include_router(sync.router)
 
 
 @app.on_event("startup")

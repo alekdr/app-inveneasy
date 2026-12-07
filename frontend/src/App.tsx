@@ -1,12 +1,15 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useEffect } from 'react'
-import { motion, useReducedMotion } from 'motion/react'
+import { Capacitor } from '@capacitor/core'
+import { SplashScreen } from '@capacitor/splash-screen'
 import { useAuthStore } from './stores/authStore'
-import { initCapgo } from './services/capgo'
+import { initOtaKit } from './services/otakit'
 import { initPushNotifications, syncScheduledReminders } from './services/notifications'
+import { setSyncUser } from './services/offline'
 
 // Layout
 import AppLayout from './components/AppLayout'
+import LaunchSplash from './components/LaunchSplash'
 import UpdateBanner from './components/UpdateBanner'
 
 // Pages
@@ -30,15 +33,18 @@ function App() {
   const initialize = useAuthStore((s) => s.initialize)
   const initialized = useAuthStore((s) => s.initialized)
   const user = useAuthStore((s) => s.user)
-  const reduceMotion = useReducedMotion()
 
   useEffect(() => {
     initialize()
-    initCapgo()
+    void initOtaKit()
+    if (Capacitor.isNativePlatform()) {
+      SplashScreen.hide().catch(() => {})
+    }
   }, [initialize])
 
-  // Notificaciones: registrar push y reprogramar recordatorios al iniciar sesión
+  // Notificaciones y usuario de sincronización offline
   useEffect(() => {
+    void setSyncUser(user?.id ?? null)
     if (!user) return
     const run = async () => {
       await initPushNotifications()
@@ -47,106 +53,54 @@ function App() {
     run()
   }, [user])
 
-  if (!initialized) {
-    // Pantalla de inicio con animación de entrada del logo y nombre
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="app-background relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-[var(--bg-main)]"
-      >
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse at 30% -20%, rgba(108, 76, 224, 0.16), transparent 55%),' +
-              'radial-gradient(ellipse at 70% 85%, rgba(130, 101, 239, 0.12), transparent 55%)',
-          }}
-        />
-
-        <div className="relative z-10 flex max-w-md flex-col items-center gap-4 px-4">
-          <motion.div
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.84, y: 14 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={
-              reduceMotion
-                ? { duration: 0.15 }
-                : { duration: 0.55, ease: [0.23, 1, 0.32, 1] }
-            }
-          >
-            <img
-              src="/logo.png"
-              alt="InvenEasy"
-              className="h-24 w-24 object-contain drop-shadow-sm md:h-28 md:w-28"
-            />
-          </motion.div>
-
-          <motion.div
-            className="text-center"
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={
-              reduceMotion
-                ? { duration: 0.15 }
-                : { delay: 0.12, duration: 0.45, ease: [0.23, 1, 0.32, 1] }
-            }
-          >
-            <p className="display text-xl font-bold text-[var(--text)] md:text-2xl">
-              InvenEasy
-            </p>
-            <p className="mt-1 text-xs font-medium text-[var(--text-muted)] md:text-sm">
-              Tu organizador personal
-            </p>
-          </motion.div>
-        </div>
-      </div>
-    )
-  }
-
-  // Ya está inicializada, renderizar la aplicación normal
   return (
-    <BrowserRouter>
-      <UpdateBanner />
-      <Routes>
-        {/* Auth (sin layout) */}
-        <Route path="/auth" element={!user ? <AuthPage /> : <Navigate to="/" />} />
+    <>
+      <LaunchSplash ready={initialized} />
+      {initialized && (
+        <BrowserRouter>
+          <UpdateBanner />
+          <Routes>
+            {/* Auth (sin layout) */}
+            <Route path="/auth" element={!user ? <AuthPage /> : <Navigate to="/" />} />
 
-        {/* App principal (con layout + tab bar) */}
-        <Route element={<AppLayout />}>
-          <Route path="/" element={<DashboardPage />} />
-          
-          {/* Flujo Armario */}
-          <Route path="/closet" element={<ClosetPage />} />
-          <Route path="/closet/:categoryId" element={<SubcategoriesPage />} />
-          <Route path="/closet/:categoryId/:subId" element={<ItemsPage />} />
+            {/* App principal (con layout + tab bar) */}
+            <Route element={<AppLayout />}>
+              <Route path="/" element={<DashboardPage />} />
 
-          {/* Rutinas Diarias */}
-          <Route path="/routines" element={<RoutinesPage />} />
+              {/* Flujo Armario */}
+              <Route path="/closet" element={<ClosetPage />} />
+              <Route path="/closet/:categoryId" element={<SubcategoriesPage />} />
+              <Route path="/closet/:categoryId/:subId" element={<ItemsPage />} />
 
-          {/* Finanzas */}
-          <Route path="/finances" element={<FinancesPage />} />
+              {/* Rutinas Diarias */}
+              <Route path="/routines" element={<RoutinesPage />} />
 
-          {/* Hábitos y Calendario */}
-          <Route path="/habits" element={<HabitsPage />} />
-          <Route path="/calendar" element={<CalendarPage />} />
+              {/* Finanzas */}
+              <Route path="/finances" element={<FinancesPage />} />
 
-          {/* Lista de Deseos (Wishlist) */}
-          <Route path="/wishlist" element={<WishlistPage />} />
+              {/* Hábitos y Calendario */}
+              <Route path="/habits" element={<HabitsPage />} />
+              <Route path="/calendar" element={<CalendarPage />} />
 
-          {/* Recetas */}
-          <Route path="/recipes" element={<RecipesPage />} />
-          <Route path="/recipes/new" element={<RecipeFormPage />} />
-          <Route path="/recipes/:id" element={<RecipeDetailPage />} />
-          <Route path="/recipes/:id/edit" element={<RecipeFormPage />} />
+              {/* Lista de Deseos (Wishlist) */}
+              <Route path="/wishlist" element={<WishlistPage />} />
 
-          {/* Metas y Control */}
-          <Route path="/goals" element={<GoalsPage />} />
+              {/* Recetas */}
+              <Route path="/recipes" element={<RecipesPage />} />
+              <Route path="/recipes/new" element={<RecipeFormPage />} />
+              <Route path="/recipes/:id" element={<RecipeDetailPage />} />
+              <Route path="/recipes/:id/edit" element={<RecipeFormPage />} />
 
-          {/* Configuración */}
-          <Route path="/settings" element={<SettingsPage />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+              {/* Metas y Control */}
+              <Route path="/goals" element={<GoalsPage />} />
+
+              {/* Configuración */}
+              <Route path="/settings" element={<SettingsPage />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      )}
+    </>
   )
 }
 

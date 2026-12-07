@@ -301,3 +301,13 @@ En Xcode:
 - Iconos decorativos con `aria-hidden` y botones con `aria-label`.
 - Respeta `prefers-reduced-motion`.
 - Safe area (`env(safe-area-inset-*)` + variables inyectadas por Capacitor) en navegación inferior y contenido.
+
+```bash
+cd frontend
+npm run dev
+------------
+.\backend\venv\Scripts\uvicorn.exe app.main:app --reload --host 0.0.0.0 --port 8000 --app-dir backend
+--------------
+
+```
+
