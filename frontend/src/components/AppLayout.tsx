@@ -181,10 +181,10 @@ export default function AppLayout() {
       {/* ============================ CONTENEDOR PRINCIPAL ============================ */}
       <div className="relative z-10 flex flex-1 flex-col min-w-0">
         <div
-          className="fixed top-0 left-0 right-0 z-40 flex justify-end bg-[var(--bg-main)] px-4 pb-2 md:left-64 lg:left-72 md:px-8 lg:px-12"
+          className="pointer-events-none fixed top-0 left-0 right-0 z-40 flex justify-end bg-gradient-to-b from-[var(--bg-main)] via-[var(--bg-main)]/85 to-transparent px-4 pb-4 backdrop-blur-xl md:left-64 lg:left-72 md:px-8 lg:px-12"
           style={{ paddingTop: 'max(var(--sat), 28px)' }}
         >
-          <div className="max-w-6xl w-full mx-auto flex justify-end">
+          <div className="pointer-events-auto max-w-6xl w-full mx-auto flex justify-end">
             <SyncStatusBadge />
           </div>
         </div>
