@@ -21,6 +21,9 @@ const config: CapacitorConfig = {
     backgroundColor: '#fbfaf8'
   },
   plugins: {
+    SystemBars: {
+      insetsHandling: 'css'
+    },
     OtaKit: {
       appId: 'd0d301c7-0741-4cef-b73d-d3a84056ed80',
       appReadyTimeout: 10000,

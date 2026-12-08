@@ -48,7 +48,9 @@ export default function BottomTabBar() {
       ? 'armario'
       : location.pathname.startsWith('/finances')
         ? 'finanzas'
-        : isMoreOpen ? 'mas' : null
+        : location.pathname.startsWith('/settings')
+          ? 'mas'
+          : null
 
   // La píldora se mide contra el contenedor real: funciona con safe areas y rotación.
   useLayoutEffect(() => {
@@ -204,21 +206,15 @@ export default function BottomTabBar() {
             <span>Finanzas</span>
           </NavLink>
 
-          <button
+          <NavLink
             ref={(el) => { tabRefs.current.mas = el }}
-            type="button"
-            onClick={() => { triggerHaptic(); setIsMoreOpen(true) }}
-            className={`${tabClass({ isActive: false })} min-w-[56px]`}
-            aria-label="Ver todos los espacios"
-            aria-expanded={isMoreOpen}
+            to="/settings"
+            className={tabClass}
+            aria-label="Configuración"
           >
-            <span className="flex items-end gap-0.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-            </span>
-            <span>Más</span>
-          </button>
+            <IoSettingsOutline size={21} aria-hidden="true" />
+            <span>Config.</span>
+          </NavLink>
         </div>
       </nav>
 

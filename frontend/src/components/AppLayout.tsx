@@ -84,7 +84,8 @@ export default function AppLayout() {
     <div className="app-background flex min-h-dvh w-full max-w-full overflow-x-hidden text-[var(--text)] transition-colors">
       <Toaster
         position="bottom-center"
-        offset={{ bottom: 96 }}
+        offset={{ bottom: 108 }}
+        mobileOffset={{ bottom: 108 }}
         richColors
         theme={localStorage.getItem('inven_theme') !== 'light' ? 'dark' : 'light'}
         toastOptions={{
@@ -179,7 +180,10 @@ export default function AppLayout() {
 
       {/* ============================ CONTENEDOR PRINCIPAL ============================ */}
       <div className="relative z-10 flex flex-1 flex-col min-w-0 overflow-x-hidden">
-        <div className="sticky top-0 z-30 safe-top flex justify-end bg-[var(--bg-main)]/85 px-4 pb-2 pt-2 backdrop-blur-xl md:px-8 lg:px-12 max-w-6xl w-full mx-auto">
+        <div
+          className="sticky top-0 z-30 flex justify-end bg-[var(--bg-main)]/85 px-4 pb-2 backdrop-blur-xl md:px-8 lg:px-12 max-w-6xl w-full mx-auto"
+          style={{ paddingTop: 'calc(var(--sat) + 0.5rem)' }}
+        >
           <SyncStatusBadge />
         </div>
         <main

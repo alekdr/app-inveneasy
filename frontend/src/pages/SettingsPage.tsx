@@ -22,6 +22,7 @@ import { exportToCSV } from '../services/finances'
 import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
 import { toast } from 'sonner'
+import { checkAndDownloadUpdate, getOtaSnapshot } from '../services/otakit'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { Camera } from '@capacitor/camera'
 import { syncScheduledReminders } from '../services/notifications'
@@ -548,6 +549,34 @@ export default function SettingsPage() {
               Solicitar permiso de cámara
             </button>
           )}
+
+      {/* 6. ACTUALIZACIONES */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2 mb-3">
+          <IoRefreshOutline size={18} className="text-violet-600 dark:text-violet-400" />
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">Actualizaciones</h3>
+        </div>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+          Comprueba si hay una nueva versión disponible para descargar e instalar.
+        </p>
+        <button
+          type="button"
+          onClick={async () => {
+            await triggerHaptic()
+            await checkAndDownloadUpdate()
+            const snap = getOtaSnapshot()
+            if (snap.status === 'no_update') {
+              toast.success('Tu aplicación está actualizada')
+            } else if (snap.status === 'download_error' || snap.status === 'apply_error') {
+              toast.error(snap.errorMessage || 'No se pudo comprobar si hay actualizaciones')
+            }
+          }}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 py-3 text-xs font-bold text-white shadow-xs transition hover:bg-violet-700 active:scale-[0.99]"
+        >
+          <IoRefreshOutline size={16} />
+          Buscar actualizaciones
+        </button>
+      </div>
         </div>
       </div>
 
