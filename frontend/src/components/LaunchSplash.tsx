@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { GooeyWaveLoader } from './GooeyWaveLoader'
 
 interface LaunchSplashProps {
   ready: boolean
@@ -63,68 +64,84 @@ export default function LaunchSplash({ ready }: LaunchSplashProps) {
           />
 
           {/* Lockup centrado: logo solo → se desliza a la izquierda y revela "InvenEasy" */}
-          <div className="relative z-10 flex items-center justify-center px-6">
-            <motion.div
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.68 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={
-                reduceMotion
-                  ? { duration: 0.18 }
-                  : { duration: 0.34, ease: EASE_OUT }
-              }
-              className="relative z-10 shrink-0"
-            >
-              <img
-                src="/logo.png"
-                alt="InvenEasy"
-                className="h-16 w-16 rounded-full object-contain drop-shadow-[0_10px_28px_rgba(18,6,42,0.38)] sm:h-20 sm:w-20"
-              />
-            </motion.div>
+          <div className="relative z-10 flex flex-col items-center justify-center px-6">
+            <div className="flex items-center justify-center">
+              <motion.div
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.68 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0.18 }
+                    : { duration: 0.34, ease: EASE_OUT }
+                }
+                className="relative z-10 shrink-0"
+              >
+                <img
+                  src="/logo.png"
+                  alt="InvenEasy"
+                  className="h-16 w-16 rounded-full object-contain drop-shadow-[0_10px_28px_rgba(18,6,42,0.38)] sm:h-20 sm:w-20"
+                />
+              </motion.div>
 
-            <motion.div
-              initial={
-                reduceMotion
-                  ? { width: 'auto', marginLeft: 14, opacity: 1 }
-                  : { width: 0, marginLeft: 0, opacity: 0 }
-              }
-              animate={
-                revealWordmark
-                  ? { width: 'auto', marginLeft: 14, opacity: 1 }
-                  : { width: 0, marginLeft: 0, opacity: 0 }
-              }
-              transition={
-                reduceMotion
-                  ? { duration: 0.15 }
-                  : { duration: 0.54, ease: EASE_OUT }
-              }
-              className="overflow-hidden"
-            >
               <motion.div
                 initial={
                   reduceMotion
-                    ? { clipPath: 'inset(0 0% 0 0)', x: 0 }
-                    : { clipPath: 'inset(0 100% 0 0)', x: -16 }
+                    ? { width: 'auto', marginLeft: 14, opacity: 1 }
+                    : { width: 0, marginLeft: 0, opacity: 0 }
                 }
                 animate={
                   revealWordmark
-                    ? { clipPath: 'inset(0 0% 0 0)', x: 0 }
-                    : { clipPath: 'inset(0 100% 0 0)', x: -16 }
+                    ? { width: 'auto', marginLeft: 14, opacity: 1 }
+                    : { width: 0, marginLeft: 0, opacity: 0 }
                 }
                 transition={
                   reduceMotion
                     ? { duration: 0.15 }
                     : { duration: 0.54, ease: EASE_OUT }
                 }
-                className="whitespace-nowrap py-1 pr-1"
+                className="overflow-hidden"
               >
-                <span className="display inline-block text-[30px] font-bold tracking-[-0.04em] text-white sm:text-[36px]">
-                  Inven<span className="font-semibold text-[#e6dcff]">Easy</span>
-                </span>
+                <motion.div
+                  initial={
+                    reduceMotion
+                      ? { clipPath: 'inset(0 0% 0 0)', x: 0 }
+                      : { clipPath: 'inset(0 100% 0 0)', x: -16 }
+                  }
+                  animate={
+                    revealWordmark
+                      ? { clipPath: 'inset(0 0% 0 0)', x: 0 }
+                      : { clipPath: 'inset(0 100% 0 0)', x: -16 }
+                  }
+                  transition={
+                    reduceMotion
+                      ? { duration: 0.15 }
+                      : { duration: 0.54, ease: EASE_OUT }
+                  }
+                  className="whitespace-nowrap py-1 pr-1"
+                >
+                  <span className="display inline-block text-[30px] font-bold tracking-[-0.04em] text-white sm:text-[36px]">
+                    Inven<span className="font-semibold text-[#e6dcff]">Easy</span>
+                  </span>
+                </motion.div>
               </motion.div>
-            </motion.div>
-          </div>
+            </div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={revealWordmark ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}
+              transition={
+                reduceMotion
+                  ? { duration: 0.15 }
+                  : { delay: 0.25, duration: 0.35, ease: EASE_OUT }
+              }
+              className="mt-6 flex items-center justify-center"
+            >
+              <GooeyWaveLoader className="text-[11px] sm:text-[12px]" />
+          </motion.div>
+        </div>
         </motion.div>
-      )}
-    </AnimatePresence>
+  )
+}
+    </AnimatePresence >
   )
 }

@@ -4,7 +4,6 @@ import {
   IoSettingsOutline,
   IoPersonOutline,
   IoMoonOutline,
-  IoSunnyOutline,
   IoCloudDoneOutline,
   IoCloudOfflineOutline,
   IoRefreshOutline,
@@ -27,29 +26,25 @@ import { LocalNotifications } from '@capacitor/local-notifications'
 import { Camera } from '@capacitor/camera'
 import { syncScheduledReminders } from '../services/notifications'
 import { Capacitor } from '@capacitor/core'
+import { ThemeSwitch } from '../components/ThemeSwitch'
+import { LedSwitch } from '../components/LedSwitch'
 
-// Switch moderno tipo toggle: track + knob circular que se desliza.
+// Switch con LED para ajustes de la aplicación.
 function SettingsToggle({ enabled, onToggle, label, sublabel }: {
   enabled: boolean; onToggle: () => void; label: string; sublabel?: string
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={enabled}
-      aria-label={label}
-      onClick={onToggle}
-      className="flex w-full items-center justify-between gap-3 py-2.5"
-    >
-      <div className="min-w-0 text-left">
+    <div className="flex w-full items-center justify-between gap-3 py-2.5">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="min-w-0 flex-1 text-left"
+      >
         <p className="text-xs font-bold text-slate-800 dark:text-white">{label}</p>
         {sublabel && <p className="text-[10px] font-medium text-slate-400">{sublabel}</p>}
-      </div>
-      <span className={`modern-toggle shrink-0 ${enabled ? 'is-on' : ''}`} aria-hidden="true">
-        <span className="modern-track" />
-        <span className="modern-knob" />
-      </span>
-    </button>
+      </button>
+      <LedSwitch checked={enabled} onChange={() => onToggle()} ariaLabel={label} />
+    </div>
   )
 }
 
@@ -396,29 +391,20 @@ export default function SettingsPage() {
           <IoMoonOutline size={18} className="text-violet-600 dark:text-violet-400" />
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">Apariencia</h3>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => handleThemeChange('light')}
-            className={`flex flex-col items-center gap-2 rounded-2xl border p-4 text-center transition ${theme === 'light'
-                ? 'border-violet-600 bg-violet-50/50 text-violet-700 dark:border-violet-500 dark:bg-violet-950/30 dark:text-violet-300 font-bold'
-                : 'border-slate-200/80 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400'
-              }`}
-          >
-            <IoSunnyOutline size={22} />
-            <span className="text-xs">Claro</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleThemeChange('dark')}
-            className={`flex flex-col items-center gap-2 rounded-2xl border p-4 text-center transition ${theme === 'dark'
-                ? 'border-violet-600 bg-violet-50/50 text-violet-700 dark:border-violet-500 dark:bg-violet-950/30 dark:text-violet-300 font-bold'
-                : 'border-slate-200/80 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400'
-              }`}
-          >
-            <IoMoonOutline size={22} />
-            <span className="text-xs">Oscuro</span>
-          </button>
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-slate-800 dark:text-white">
+              {theme === 'dark' ? 'Modo oscuro' : 'Modo claro'}
+            </p>
+            <p className="text-[10px] font-medium text-slate-400">
+              Cambia entre tema claro y oscuro
+            </p>
+          </div>
+          <ThemeSwitch
+            checked={theme === 'dark'}
+            onChange={(isDark) => handleThemeChange(isDark ? 'dark' : 'light')}
+            size={12}
+          />
         </div>
       </div>
 

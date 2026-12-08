@@ -13,13 +13,9 @@ import {
   IoSparklesSharp as SparklesIcon,
   IoAlertCircleOutline as AlertIcon,
   IoRefreshSharp as RefreshIcon,
-  IoCameraOutline,
-  IoReceiptOutline,
-  IoCloseOutline,
 } from 'react-icons/io5'
 import { supabase } from '../services/supabase'
-import { triggerHaptic, takePhoto } from '../services/capacitor'
-import { scanTicket } from '../services/ticketScanner'
+import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
 import CustomDatePicker from '../components/CustomDatePicker'
 import { toast } from 'sonner'
@@ -132,20 +128,6 @@ export default function FinancesPage() {
   const [fixedAmount, setFixedAmount] = useState('')
   const [fixedDay, setFixedDay] = useState('1')
   const [fixedCategory, setFixedCategory] = useState('Servicios')
-
-  // Scanner de tickets
-  const [scannerOpen, setScannerOpen] = useState(false)
-  const [scanning, setScanning] = useState(false)
-  const [scanProgress, setScanProgress] = useState(0)
-  const [scannedData, setScannedData] = useState<{
-    total: number | null
-    items: Array<{ name: string; amount: number | null }>
-    imageUrl: string
-  } | null>(null)
-  const [scanAmount, setScanAmount] = useState('')
-  const [scanDesc, setScanDesc] = useState('Ticket escaneado')
-  const [scanCategory, setScanCategory] = useState('Alimentación')
-  const [savingTicket, setSavingTicket] = useState(false)
 
   // ── Cargar datos ────────────────────────────────────────────────────────
   const loadData = async () => {
@@ -531,81 +513,6 @@ export default function FinancesPage() {
   const numericConvAmount = parseCOP(convAmount)
   const convertedResult = convertCurrency(numericConvAmount, fromCurrency, toCurrency, rates)
 
-  // ── Escáner de tickets ──────────────────────────────────────────────────
-  const handleScanTicket = async () => {
-    try {
-      setScannerOpen(true)
-      setScanning(true)
-      setScanProgress(0)
-      setScannedData(null)
-      setScanAmount('')
-      setScanDesc('Ticket escaneado')
-
-      // Tomar foto con cámara
-      const photoResult = await takePhoto()
-      if (!photoResult || (!photoResult.dataUrl && !photoResult.base64)) {
-        setScannerOpen(false)
-        setScanning(false)
-        return
-      }
-
-      const imageSource = photoResult.dataUrl || `data:image/jpeg;base64,${photoResult.base64}`
-
-      // Correr OCR
-      const result = await scanTicket(imageSource, (p) => setScanProgress(p))
-
-      setScannedData({
-        total: result.total,
-        items: result.items,
-        imageUrl: imageSource,
-      })
-
-      if (result.total) setScanAmount(String(result.total))
-
-      setScanning(false)
-
-      if (result.confidence < 50) {
-        toast.warning('Texto detectado con baja confianza. Verifica el monto.')
-      }
-    } catch (err: any) {
-      toast.error('Error al escanear: ' + (err.message || 'Error desconocido'))
-      setScannerOpen(false)
-      setScanning(false)
-    }
-  }
-
-  const handleSaveTicket = async () => {
-    if (!scanAmount || isNaN(parseFloat(scanAmount))) {
-      toast.error('Ingresa un monto válido')
-      return
-    }
-    setSavingTicket(true)
-    try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) throw new Error('No autenticado')
-
-      const { error } = await supabase.from('financial_transactions').insert({
-        user_id: user.id,
-        type: 'expense',
-        amount: parseFloat(scanAmount),
-        description: scanDesc,
-        category: scanCategory,
-        transaction_date: new Date().toISOString().split('T')[0],
-      })
-
-      if (error) throw error
-
-      toast.success('Gasto guardado desde ticket')
-      setScannerOpen(false)
-      setScannedData(null)
-      await loadData()
-    } catch (err: any) {
-      toast.error(err.message || 'Error al guardar')
-    } finally {
-      setSavingTicket(false)
-    }
-  }
-
   return (
     <div className="flex flex-col gap-4 w-full min-w-0 max-w-full overflow-hidden">
       {/* Header */}
@@ -615,13 +522,6 @@ export default function FinancesPage() {
           <p className="text-xs text-slate-400 font-medium">Control patrimonial, presupuestos y compras • COP</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={handleScanTicket}
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95"
-          >
-            <IoCameraOutline size={15} />
-            <span>Escanear Ticket</span>
-          </button>
           <button
             onClick={() => {
               setTransType('expense')
@@ -1874,173 +1774,6 @@ export default function FinancesPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal Scanner de Tickets */}
-      {scannerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs animate-in fade-in p-4">
-          <div className="w-full max-w-sm rounded-3xl border border-slate-200/80 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900 overflow-hidden max-h-[90vh] overflow-y-auto">
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
-                  <IoReceiptOutline size={18} />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-base">Escanear Ticket</h3>
-                  <p className="text-xs text-slate-400 mt-0.5">Extrae el monto automáticamente</p>
-                </div>
-              </div>
-              <button
-                onClick={() => { setScannerOpen(false); setScanning(false) }}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <IoCloseOutline size={20} />
-              </button>
-            </div>
-
-            <div className="px-6 py-4 flex flex-col gap-4">
-              {scanning ? (
-                /* Estado: escaneando */
-                <div className="flex flex-col items-center gap-4 py-8">
-                  <div className="relative h-20 w-20">
-                    <div className="absolute inset-0 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-600" />
-                    <div className="absolute inset-0 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                      <IoReceiptOutline size={28} />
-                    </div>
-                  </div>
-                  <div className="text-center">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">Analizando ticket...</p>
-                    <p className="text-xs text-slate-400 mt-1">{scanProgress}% completado</p>
-                  </div>
-                  <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2">
-                    <div
-                      className="bg-emerald-500 h-2 rounded-full transition-all duration-300"
-                      style={{ width: `${scanProgress}%` }}
-                    />
-                  </div>
-                </div>
-              ) : scannedData ? (
-                /* Estado: datos detectados */
-                <>
-                  {/* Preview imagen pequeña */}
-                  {scannedData.imageUrl && (
-                    <img
-                      src={scannedData.imageUrl}
-                      alt="Ticket escaneado"
-                      className="w-full h-32 object-cover rounded-2xl"
-                    />
-                  )}
-
-                  {/* Monto detectado */}
-                  <div>
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1 block">
-                      Monto total
-                    </label>
-                    <div className="flex items-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30 px-4 py-3">
-                      <span className="text-emerald-600 font-bold">$</span>
-                      <input
-                        type="number"
-                        value={scanAmount}
-                        onChange={(e) => setScanAmount(e.target.value)}
-                        placeholder="0"
-                        className="flex-1 bg-transparent text-sm font-bold text-slate-900 dark:text-white outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Descripción */}
-                  <div>
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1 block">
-                      Descripción
-                    </label>
-                    <input
-                      type="text"
-                      value={scanDesc}
-                      onChange={(e) => setScanDesc(e.target.value)}
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                    />
-                  </div>
-
-                  {/* Categoría */}
-                  <div>
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1 block">
-                      Categoría
-                    </label>
-                    <select
-                      value={scanCategory}
-                      onChange={(e) => setScanCategory(e.target.value)}
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                    >
-                      {['Alimentación', 'Transporte', 'Salud', 'Entretenimiento', 'Ropa', 'Hogar', 'Educación', 'Otros'].map(c => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Items detectados */}
-                  {scannedData.items.length > 0 && (
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                        Ítems detectados ({scannedData.items.length})
-                      </p>
-                      <div className="rounded-2xl border border-slate-100 dark:border-slate-800 overflow-hidden">
-                        {scannedData.items.slice(0, 5).map((item, i) => (
-                          <div
-                            key={i}
-                            className={`flex items-center justify-between px-4 py-2.5 text-xs ${i > 0 ? 'border-t border-slate-100 dark:border-slate-800' : ''}`}
-                          >
-                            <span className="font-medium text-slate-700 dark:text-slate-300 truncate max-w-[60%]">{item.name}</span>
-                            {item.amount && (
-                              <span className="font-bold text-slate-900 dark:text-white">${item.amount.toLocaleString()}</span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Acciones */}
-                  <div className="flex gap-2 pt-2">
-                    <button
-                      onClick={() => { setScannedData(null); handleScanTicket() }}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl border border-slate-200 py-3 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
-                    >
-                      <RefreshIcon size={14} />
-                      <span>Re-escanear</span>
-                    </button>
-                    <button
-                      onClick={handleSaveTicket}
-                      disabled={savingTicket}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 py-3 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
-                    >
-                      <Check size={14} />
-                      <span>{savingTicket ? 'Guardando...' : 'Guardar gasto'}</span>
-                    </button>
-                  </div>
-                </>
-              ) : (
-                /* Estado inicial: botón para tomar foto */
-                <div className="flex flex-col items-center gap-4 py-6">
-                  <div className="h-20 w-20 rounded-3xl bg-emerald-100 dark:bg-emerald-950/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                    <IoCameraOutline size={38} />
-                  </div>
-                  <div className="text-center">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">Listo para escanear</p>
-                    <p className="text-xs text-slate-400 mt-1">Toma una foto clara del ticket o factura</p>
-                  </div>
-                  <button
-                    onClick={handleScanTicket}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3 text-xs font-bold text-white hover:bg-emerald-700"
-                  >
-                    <IoCameraOutline size={16} />
-                    <span>Abrir cámara</span>
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
         </div>
       )}
