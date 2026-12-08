@@ -83,9 +83,23 @@ export default function AppLayout() {
   return (
     <div className="app-background flex min-h-dvh w-full max-w-full overflow-x-hidden text-[var(--text)] transition-colors">
       <Toaster
-        position="top-center"
+        position="bottom-center"
+        offset={{ bottom: 96 }}
         richColors
         theme={localStorage.getItem('inven_theme') !== 'light' ? 'dark' : 'light'}
+        toastOptions={{
+          style: {
+            borderRadius: '20px',
+            border: '1px solid var(--line-strong)',
+            background: 'var(--bg-elevated)',
+            color: 'var(--text)',
+            boxShadow: '0 20px 45px -15px rgba(0, 0, 0, 0.55)',
+            backdropFilter: 'blur(16px)',
+            padding: '12px 16px',
+            fontSize: '13px',
+            fontWeight: 600,
+          },
+        }}
       />
 
       <a href="#main-content" className="skip-link">Saltar al contenido</a>
@@ -165,7 +179,7 @@ export default function AppLayout() {
 
       {/* ============================ CONTENEDOR PRINCIPAL ============================ */}
       <div className="relative z-10 flex flex-1 flex-col min-w-0 overflow-x-hidden">
-        <div className="safe-top flex justify-end px-4 pt-3 md:px-8 lg:px-12 max-w-6xl w-full mx-auto">
+        <div className="sticky top-0 z-30 safe-top flex justify-end bg-[var(--bg-main)]/85 px-4 pb-2 pt-2 backdrop-blur-xl md:px-8 lg:px-12 max-w-6xl w-full mx-auto">
           <SyncStatusBadge />
         </div>
         <main

@@ -27,7 +27,7 @@ export default function Sheet({ open, onClose, title, subtitle, children }: Shee
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
           <motion.div
             className="absolute inset-0 bg-black/65 backdrop-blur-sm"
             initial={{ opacity: 0 }}
@@ -40,10 +40,10 @@ export default function Sheet({ open, onClose, title, subtitle, children }: Shee
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className="relative z-10 w-full max-w-md rounded-t-[30px] border border-b-0 border-[var(--line-strong)] bg-[var(--bg-elevated)] shadow-[0_-24px_60px_-30px_rgba(0,0,0,0.8)]"
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: '100%' }}
-            animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: '100%' }}
+            className="relative z-10 w-full max-w-md rounded-[30px] border border-[var(--line-strong)] bg-[var(--bg-elevated)] shadow-[0_24px_60px_-20px_rgba(0,0,0,0.85)]"
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 16 }}
+            animate={reduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 16 }}
             transition={
               reduceMotion
                 ? { duration: 0.12 }

@@ -547,7 +547,7 @@ export default function GoalsPage() {
       {/* Modal crear / editar */}
       {isModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 backdrop-blur-xs sm:items-center"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
           onClick={closeModal}
         >
           <div

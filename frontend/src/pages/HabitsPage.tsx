@@ -419,7 +419,7 @@ export default function HabitsPage() {
 
       {/* Modal Crear Hábito */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs animate-in fade-in overflow-y-auto" aria-modal="true" role="dialog" aria-label="Crear nuevo hábito">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs animate-in fade-in overflow-y-auto" aria-modal="true" role="dialog" aria-label="Crear nuevo hábito">
           <div className="w-full max-w-sm my-auto max-h-[92vh] overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900 scrollbar-thin">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="font-bold text-slate-900 dark:text-white text-base">

@@ -6,6 +6,7 @@ import {
   IoWalletOutline as PiggyBank,
   IoCheckmarkSharp as Check,
   IoTrashSharp as Trash,
+  IoPencilSharp as Pencil,
   IoSearchSharp as SearchIcon,
   IoDownloadOutline as DownloadIcon,
   IoSwapHorizontalSharp as SwapIcon,
@@ -99,6 +100,7 @@ export default function FinancesPage() {
 
   // Modales
   const [isTransModalOpen, setIsTransModalOpen] = useState(false)
+  const [editingTransactionId, setEditingTransactionId] = useState<string | null>(null)
   const [transType, setTransType] = useState<'income' | 'expense'>('expense')
   const [transAmount, setTransAmount] = useState('')
   const [transCategory, setTransCategory] = useState('General')
@@ -256,22 +258,65 @@ export default function FinancesPage() {
       if (!user) return
       await triggerHaptic()
       const rawValue = parseCOP(transAmount)
-      const { error } = await supabase.from('financial_transactions').insert({
-        user_id: user.id,
-        type: transType,
-        amount: rawValue,
-        category: transCategory,
-        description: transDesc || null,
-        transaction_date: transDate,
-      })
-      if (error) throw error
+      if (editingTransactionId) {
+        const { error } = await supabase
+          .from('financial_transactions')
+          .update({
+            type: transType,
+            amount: rawValue,
+            category: transCategory,
+            description: transDesc || null,
+            transaction_date: transDate,
+          })
+          .eq('id', editingTransactionId)
+        if (error) throw error
+      } else {
+        const { error } = await supabase.from('financial_transactions').insert({
+          user_id: user.id,
+          type: transType,
+          amount: rawValue,
+          category: transCategory,
+          description: transDesc || null,
+          transaction_date: transDate,
+        })
+        if (error) throw error
+      }
       setIsTransModalOpen(false)
+      setEditingTransactionId(null)
       setTransAmount('')
       setTransDesc('')
       await loadData()
-      toast.success('Transacción registrada')
+      toast.success(editingTransactionId ? 'Transacción actualizada' : 'Transacción registrada')
     } catch (err: any) {
       toast.error(err.message || 'Error al guardar transacción')
+    }
+  }
+
+  const handleEditTransaction = (t: any) => {
+    setEditingTransactionId(t.id)
+    setTransType(t.type)
+    setTransAmount(String(t.amount))
+    setTransCategory(t.category)
+    setTransDesc(t.description || '')
+    setIsTransModalOpen(true)
+  }
+
+  const handleDeleteTransaction = async (id: string) => {
+    const ok = await confirmDialog({
+      title: 'Eliminar movimiento',
+      message: '¿Seguro que deseas eliminar este movimiento financiero?',
+      confirmText: 'Eliminar',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      await triggerHaptic()
+      const { error } = await supabase.from('financial_transactions').delete().eq('id', id)
+      if (error) throw error
+      await loadData()
+      toast.success('Movimiento eliminado')
+    } catch (err: any) {
+      toast.error(err.message || 'Error al eliminar movimiento')
     }
   }
 
@@ -702,14 +747,32 @@ export default function FinancesPage() {
                         </p>
                       </div>
                     </div>
-                    <span
-                      className={`text-xs font-bold shrink-0 ${
-                        t.type === 'income' ? 'text-emerald-600' : 'text-rose-600'
-                      }`}
-                    >
-                      {t.type === 'income' ? '+' : '-'}
-                      {display(Number(t.amount))}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`text-xs font-bold ${
+                          t.type === 'income' ? 'text-emerald-600' : 'text-rose-600'
+                        }`}
+                      >
+                        {t.type === 'income' ? '+' : '-'}
+                        {display(Number(t.amount))}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleEditTransaction(t)}
+                        aria-label="Editar movimiento"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+                      >
+                        <Pencil size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTransaction(t.id)}
+                        aria-label="Eliminar movimiento"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
+                      >
+                        <Trash size={13} />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -814,14 +877,32 @@ export default function FinancesPage() {
                         </p>
                       </div>
                     </div>
-                    <span
-                      className={`text-xs font-bold shrink-0 ${
-                        t.type === 'income' ? 'text-emerald-600' : 'text-rose-600'
-                      }`}
-                    >
-                      {t.type === 'income' ? '+' : '-'}
-                      {display(Number(t.amount))}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`text-xs font-bold ${
+                          t.type === 'income' ? 'text-emerald-600' : 'text-rose-600'
+                        }`}
+                      >
+                        {t.type === 'income' ? '+' : '-'}
+                        {display(Number(t.amount))}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleEditTransaction(t)}
+                        aria-label="Editar movimiento"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+                      >
+                        <Pencil size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTransaction(t.id)}
+                        aria-label="Eliminar movimiento"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
+                      >
+                        <Trash size={13} />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

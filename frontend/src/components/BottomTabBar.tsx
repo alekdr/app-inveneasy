@@ -132,7 +132,7 @@ export default function BottomTabBar() {
   const tabClass = ({ isActive }: { isActive: boolean }) =>
     `relative z-10 flex min-h-11 min-w-[64px] flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1.5 text-[10px] font-bold transition-colors ${
       isActive
-        ? 'text-[#2a1737]'
+        ? 'text-[#2a1737] dark:text-white'
         : 'text-[var(--text-muted)] hover:text-[var(--text)]'
     }`
 

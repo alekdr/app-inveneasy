@@ -43,6 +43,7 @@ export default function RecipesPage() {
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState<CategoryFilter>('all')
   const [difficulty, setDifficulty] = useState<DifficultyFilter>('all')
+  const [difficultyOpen, setDifficultyOpen] = useState(false)
   const [onlyFavorites, setOnlyFavorites] = useState(false)
   const [stats, setStats] = useState({
     total: 0,
@@ -191,20 +192,77 @@ export default function RecipesPage() {
           </button>
 
           <div className="relative">
-            <select
-              value={difficulty}
-              onChange={(e) => setDifficulty(e.target.value as DifficultyFilter)}
-              className="appearance-none rounded-2xl border border-slate-200/80 bg-white py-2.5 pl-3.5 pr-8 text-xs font-bold text-slate-600 outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+            <button
+              type="button"
+              onClick={() => setDifficultyOpen((prev) => !prev)}
+              className={`flex items-center gap-2 rounded-2xl border py-2.5 pl-3.5 pr-3 text-xs font-bold transition-all ${
+                difficulty !== 'all'
+                  ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--line)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]'
+              }`}
+              aria-expanded={difficultyOpen}
+              aria-haspopup="listbox"
             >
-              <option value="all">Dificultad</option>
-              <option value="facil">Fácil</option>
-              <option value="media">Media</option>
-              <option value="dificil">Difícil</option>
-            </select>
-            <IoChevronDownOutline
-              size={14}
-              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
-            />
+              <span>
+                {difficulty === 'all'
+                  ? 'Dificultad'
+                  : difficulty === 'facil'
+                    ? 'Fácil'
+                    : difficulty === 'media'
+                      ? 'Media'
+                      : 'Difícil'}
+              </span>
+              <IoChevronDownOutline
+                size={14}
+                className={`transition-transform duration-200 ${difficultyOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {difficultyOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setDifficultyOpen(false)}
+                  aria-hidden="true"
+                />
+                <div
+                  role="listbox"
+                  className="absolute right-0 top-full z-50 mt-2 w-40 overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--bg-elevated)] p-1.5 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.65)] backdrop-blur-xl"
+                >
+                  {[
+                    { value: 'all', label: 'Todas', dot: 'bg-slate-400' },
+                    { value: 'facil', label: 'Fácil', dot: 'bg-emerald-400' },
+                    { value: 'media', label: 'Media', dot: 'bg-amber-400' },
+                    { value: 'dificil', label: 'Difícil', dot: 'bg-rose-400' },
+                  ].map((opt) => {
+                    const active = difficulty === opt.value
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => {
+                          setDifficulty(opt.value as DifficultyFilter)
+                          setDifficultyOpen(false)
+                        }}
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
+                          active
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                            : 'text-[var(--text)] hover:bg-[var(--surface-muted)]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className={`h-2 w-2 rounded-full ${opt.dot}`} />
+                          {opt.label}
+                        </span>
+                        {active && <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />}
+                      </button>
+                    )
+                  })}
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
