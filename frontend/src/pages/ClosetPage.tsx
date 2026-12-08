@@ -22,6 +22,7 @@ import {
 import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
 import { toast } from 'sonner'
+import ClosetInsights from '../components/ClosetInsights'
 import type { ClosetCategory } from '../types'
 import { SkeletonLoader } from '../components/SkeletonLoader'
 
@@ -330,6 +331,8 @@ export default function ClosetPage() {
           })}
         </div>
       )}
+
+      <ClosetInsights />
 
       {/* Modal Crear / Editar */}
       {isModalOpen && (

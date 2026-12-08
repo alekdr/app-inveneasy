@@ -1,0 +1,206 @@
+import { useState, useEffect } from 'react'
+import {
+  IoAlertCircleOutline,
+  IoColorPaletteOutline,
+  IoCalendarOutline,
+  IoCheckmarkCircleOutline,
+  IoAddOutline,
+} from 'react-icons/io5'
+import { supabase } from '../services/supabase'
+import { toast } from 'sonner'
+
+interface OutfitLog {
+  date: string
+  outfit: string
+}
+
+const OUTFIT_KEY = 'inven_outfit_calendar'
+
+const DEFAULT_COLORS = [
+  { name: 'Negro', hex: '#18181b', count: 6 },
+  { name: 'Blanco', hex: '#f4f4f5', count: 5 },
+  { name: 'Azul', hex: '#3b82f6', count: 4 },
+  { name: 'Beige', hex: '#d6c7b2', count: 3 },
+  { name: 'Verde', hex: '#10b981', count: 2 },
+]
+
+export default function ClosetInsights() {
+  const [forgottenItems, setForgottenItems] = useState<any[]>([])
+  const [outfits, setOutfits] = useState<OutfitLog[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(OUTFIT_KEY) || '[]')
+    } catch {
+      return []
+    }
+  })
+  const [newOutfit, setNewOutfit] = useState('')
+  const [colorStats, setColorStats] = useState(DEFAULT_COLORS)
+
+  useEffect(() => {
+    const loadForgotten = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!user) return
+        const { data } = await supabase
+          .from('items')
+          .select('id, name, color, updated_at, created_at')
+          .eq('user_id', user.id)
+          .limit(50)
+
+        if (data && data.length > 0) {
+          const ninetyDaysAgo = Date.now() - 90 * 24 * 60 * 60 * 1000
+          const old = data.filter((item) => {
+            const d = new Date(item.updated_at || item.created_at).getTime()
+            return d < ninetyDaysAgo
+          })
+          setForgottenItems(old.slice(0, 4))
+
+          // Calcular paleta real si hay colores
+          const counts: Record<string, number> = {}
+          data.forEach((item) => {
+            const c = (item.color || '').trim()
+            if (c) counts[c] = (counts[c] || 0) + 1
+          })
+          const entries = Object.entries(counts)
+          if (entries.length > 0) {
+            setColorStats(
+              entries.slice(0, 5).map(([name, count]) => ({
+                name,
+                hex: '#7c3aed',
+                count,
+              }))
+            )
+          }
+        }
+      } catch {
+        // Offline fallback
+      }
+    }
+    void loadForgotten()
+  }, [])
+
+  const handleMarkUsedToday = async (id: string) => {
+    setForgottenItems((prev) => prev.filter((i) => i.id !== id))
+    try {
+      await supabase.from('items').update({ updated_at: new Date().toISOString() }).eq('id', id)
+    } catch {
+      // ignore offline
+    }
+    toast.success('¡Prenda marcada como usada hoy!')
+  }
+
+  const handleAddOutfit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newOutfit.trim()) return
+    const today = new Date().toISOString().split('T')[0]
+    const updated = [{ date: today, outfit: newOutfit.trim() }, ...outfits.filter((o) => o.date !== today)].slice(0, 14)
+    setOutfits(updated)
+    localStorage.setItem(OUTFIT_KEY, JSON.stringify(updated))
+    setNewOutfit('')
+    toast.success('Outfit registrado en el calendario')
+  }
+
+  const totalColors = colorStats.reduce((acc, c) => acc + c.count, 0) || 1
+
+  return (
+    <div className="mt-6 flex flex-col gap-4">
+      {/* 1. Detector de Prendas Olvidadas */}
+      <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-4">
+        <div className="flex items-center gap-2 mb-2">
+          <IoAlertCircleOutline size={18} className="text-amber-500" />
+          <h3 className="text-sm font-bold text-[var(--text)]">Detector de Prendas Olvidadas (+90 días)</h3>
+        </div>
+        {forgottenItems.length === 0 ? (
+          <p className="text-xs text-[var(--text-muted)]">
+            ¡Excelente! No tienes prendas olvidadas con más de 90 días sin uso.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {forgottenItems.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between rounded-2xl bg-[var(--surface-muted)] px-3 py-2"
+              >
+                <span className="text-xs font-semibold text-[var(--text)] truncate">{item.name}</span>
+                <button
+                  type="button"
+                  onClick={() => handleMarkUsedToday(item.id)}
+                  className="flex items-center gap-1 rounded-xl bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-500"
+                >
+                  <IoCheckmarkCircleOutline size={14} />
+                  Usar hoy
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 2. Paleta de Colores del Armario */}
+      <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-4">
+        <div className="flex items-center gap-2 mb-3">
+          <IoColorPaletteOutline size={18} className="text-[var(--accent)]" />
+          <h3 className="text-sm font-bold text-[var(--text)]">Paleta de Colores del Armario</h3>
+        </div>
+        <div className="flex h-3 w-full overflow-hidden rounded-full bg-[var(--surface-muted)] mb-3">
+          {colorStats.map((c) => (
+            <div
+              key={c.name}
+              style={{ width: `${(c.count / totalColors) * 100}%`, backgroundColor: c.hex }}
+              title={`${c.name}: ${c.count}`}
+            />
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2 mb-2">
+          {colorStats.map((c) => (
+            <span
+              key={c.name}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text)]"
+            >
+              <span className="h-2.5 w-2.5 rounded-full border border-black/10" style={{ backgroundColor: c.hex }} />
+              {c.name} ({c.count})
+            </span>
+          ))}
+        </div>
+        <p className="text-[11px] text-[var(--text-muted)]">
+          Sugerencia: Agrega tonos <span className="font-bold text-[var(--text)]">Terracota</span> o{' '}
+          <span className="font-bold text-[var(--text)]">Gris perla</span> para ampliar tus combinaciones.
+        </p>
+      </div>
+
+      {/* 3. Calendario de Outfits Usados */}
+      <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-4">
+        <div className="flex items-center gap-2 mb-3">
+          <IoCalendarOutline size={18} className="text-sky-500" />
+          <h3 className="text-sm font-bold text-[var(--text)]">Calendario de Outfits Usados</h3>
+        </div>
+        <form onSubmit={handleAddOutfit} className="flex gap-2 mb-3">
+          <input
+            type="text"
+            value={newOutfit}
+            onChange={(e) => setNewOutfit(e.target.value)}
+            placeholder="Ej. Camisa blanca + Jean azul + Tenis..."
+            className="flex-1 rounded-2xl border border-[var(--line)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--text)] outline-none"
+          />
+          <button
+            type="submit"
+            className="flex items-center gap-1 rounded-2xl bg-[var(--accent)] px-3 py-2 text-xs font-bold text-white"
+          >
+            <IoAddOutline size={16} />
+            Hoy
+          </button>
+        </form>
+        {outfits.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            {outfits.slice(0, 4).map((o) => (
+              <div key={o.date} className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+                <span className="truncate font-medium text-[var(--text)]">{o.outfit}</span>
+                <span className="shrink-0 text-[10px]">{o.date}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

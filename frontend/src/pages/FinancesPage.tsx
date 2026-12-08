@@ -23,6 +23,7 @@ import { scanTicket } from '../services/ticketScanner'
 import { confirmDialog } from '../stores/confirmStore'
 import CustomDatePicker from '../components/CustomDatePicker'
 import { toast } from 'sonner'
+import FinancesInsights from '../components/FinancesInsights'
 import {
   formatCurrency,
   fetchExchangeRates,
@@ -89,7 +90,7 @@ export default function FinancesPage() {
   const [convAmount, setConvAmount] = useState('100000')
   const [fromCurrency, setFromCurrency] = useState<CurrencyCode>('COP')
   const [toCurrency, setToCurrency] = useState<CurrencyCode>('USD')
-  const [rates, setRates] = useState<Record<CurrencyCode, number>>({ USD: 1, COP: 4150, EUR: 0.92 })
+  const [rates, setRates] = useState<Partial<Record<CurrencyCode, number>>>({ USD: 1, COP: 4150, EUR: 0.92 })
   const [loadingRates, setLoadingRates] = useState(false)
 
   // Cierre mensual
@@ -100,6 +101,7 @@ export default function FinancesPage() {
 
   // Modales
   const [isTransModalOpen, setIsTransModalOpen] = useState(false)
+  const [privacyMode, setPrivacyMode] = useState(() => localStorage.getItem('inven_privacy_mode') === 'true')
   const [editingTransactionId, setEditingTransactionId] = useState<string | null>(null)
   const [transType, setTransType] = useState<'income' | 'expense'>('expense')
   const [transAmount, setTransAmount] = useState('')
@@ -778,6 +780,18 @@ export default function FinancesPage() {
               </div>
             )}
           </div>
+
+          <FinancesInsights
+            transactions={transactions}
+            balance={balance}
+            formatAmount={display}
+            privacyMode={privacyMode}
+            onTogglePrivacy={() => {
+              const next = !privacyMode
+              setPrivacyMode(next)
+              localStorage.setItem('inven_privacy_mode', String(next))
+            }}
+          />
         </>
       )}
 

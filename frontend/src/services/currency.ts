@@ -1,6 +1,18 @@
 // Servicio de monedas y formato para Finanzas
 
-export type CurrencyCode = 'COP' | 'USD' | 'EUR'
+export type CurrencyCode =
+  | 'COP'
+  | 'USD'
+  | 'EUR'
+  | 'MXN'
+  | 'GBP'
+  | 'JPY'
+  | 'BRL'
+  | 'CAD'
+  | 'ARS'
+  | 'CLP'
+  | 'PEN'
+  | 'CHF'
 
 export interface CurrencyConfig {
   code: CurrencyCode
@@ -13,6 +25,15 @@ export const SUPPORTED_CURRENCIES: Record<CurrencyCode, CurrencyConfig> = {
   COP: { code: 'COP', symbol: 'COP $', name: 'Peso colombiano', flag: '🇨🇴' },
   USD: { code: 'USD', symbol: 'USD $', name: 'Dólar estadounidense', flag: '🇺🇸' },
   EUR: { code: 'EUR', symbol: '€', name: 'Euro', flag: '🇪🇺' },
+  MXN: { code: 'MXN', symbol: 'MXN $', name: 'Peso mexicano', flag: '🇲🇽' },
+  GBP: { code: 'GBP', symbol: '£', name: 'Libra esterlina', flag: '🇬🇧' },
+  JPY: { code: 'JPY', symbol: '¥', name: 'Yen japonés', flag: '🇯🇵' },
+  BRL: { code: 'BRL', symbol: 'R$', name: 'Real brasileño', flag: '🇧🇷' },
+  CAD: { code: 'CAD', symbol: 'CAD $', name: 'Dólar canadiense', flag: '🇨🇦' },
+  ARS: { code: 'ARS', symbol: 'ARS $', name: 'Peso argentino', flag: '🇦🇷' },
+  CLP: { code: 'CLP', symbol: 'CLP $', name: 'Peso chileno', flag: '🇨🇱' },
+  PEN: { code: 'PEN', symbol: 'S/', name: 'Sol peruano', flag: '🇵🇪' },
+  CHF: { code: 'CHF', symbol: 'CHF', name: 'Franco suizo', flag: '🇨🇭' },
 }
 
 // Tasas referenciales con respecto a USD
@@ -20,6 +41,15 @@ const DEFAULT_RATES: Record<CurrencyCode, number> = {
   USD: 1,
   COP: 4150,
   EUR: 0.92,
+  MXN: 20.1,
+  GBP: 0.79,
+  JPY: 150,
+  BRL: 5.8,
+  CAD: 1.4,
+  ARS: 1010,
+  CLP: 970,
+  PEN: 3.75,
+  CHF: 0.88,
 }
 
 const RATES_STORAGE_KEY = 'inven_exchange_rates'
@@ -35,6 +65,15 @@ export async function fetchExchangeRates(): Promise<Record<CurrencyCode, number>
         USD: 1,
         COP: Number(data.rates.COP) || DEFAULT_RATES.COP,
         EUR: Number(data.rates.EUR) || DEFAULT_RATES.EUR,
+        MXN: Number(data.rates.MXN) || DEFAULT_RATES.MXN,
+        GBP: Number(data.rates.GBP) || DEFAULT_RATES.GBP,
+        JPY: Number(data.rates.JPY) || DEFAULT_RATES.JPY,
+        BRL: Number(data.rates.BRL) || DEFAULT_RATES.BRL,
+        CAD: Number(data.rates.CAD) || DEFAULT_RATES.CAD,
+        ARS: Number(data.rates.ARS) || DEFAULT_RATES.ARS,
+        CLP: Number(data.rates.CLP) || DEFAULT_RATES.CLP,
+        PEN: Number(data.rates.PEN) || DEFAULT_RATES.PEN,
+        CHF: Number(data.rates.CHF) || DEFAULT_RATES.CHF,
       }
       localStorage.setItem(RATES_STORAGE_KEY, JSON.stringify(rates))
       return rates
@@ -53,8 +92,8 @@ export async function fetchExchangeRates(): Promise<Record<CurrencyCode, number>
 }
 
 export function getSavedCurrency(): CurrencyCode {
-  const saved = localStorage.getItem(CURRENCY_STORAGE_KEY)
-  if (saved === 'COP' || saved === 'USD' || saved === 'EUR') {
+  const saved = localStorage.getItem(CURRENCY_STORAGE_KEY) as CurrencyCode | null
+  if (saved && saved in SUPPORTED_CURRENCIES) {
     return saved
   }
   return 'COP'
@@ -71,7 +110,7 @@ export function convertCurrency(
   amount: number,
   from: CurrencyCode,
   to: CurrencyCode,
-  rates: Record<CurrencyCode, number>
+  rates: Partial<Record<CurrencyCode, number>>
 ): number {
   if (from === to) return amount
   const fromRate = rates[from] || 1

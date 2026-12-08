@@ -26,7 +26,7 @@ export default function LaunchSplash({ ready }: LaunchSplashProps) {
     }
 
     const revealTimer = window.setTimeout(() => setRevealWordmark(true), 360)
-    const doneTimer = window.setTimeout(() => setMinDurationDone(true), 1350)
+    const doneTimer = window.setTimeout(() => setMinDurationDone(true), 6000)
 
     return () => {
       window.clearTimeout(revealTimer)

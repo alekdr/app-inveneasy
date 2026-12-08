@@ -577,6 +577,68 @@ export default function SettingsPage() {
           Buscar actualizaciones
         </button>
       </div>
+
+      {/* 7. COPIA DE SEGURIDAD LOCAL (JSON) */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-2">
+          Copia de Seguridad Local (JSON)
+        </h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+          Exporta o importa tus preferencias, suscripciones, retos, despensa y calendario de outfits en un archivo JSON.
+        </p>
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              const backup: Record<string, string | null> = {}
+              for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i)
+                if (k && k.startsWith('inven_')) {
+                  backup[k] = localStorage.getItem(k)
+                }
+              }
+              const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+              const url = URL.createObjectURL(blob)
+              const a = document.createElement('a')
+              a.href = url
+              a.download = `InvenEasy_Backup_${new Date().toISOString().split('T')[0]}.json`
+              a.click()
+              URL.revokeObjectURL(url)
+              toast.success('Copia de seguridad exportada')
+            }}
+            className="rounded-2xl bg-emerald-600 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-700"
+          >
+            Exportar JSON
+          </button>
+          <label className="flex cursor-pointer items-center justify-center rounded-2xl border border-slate-200 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+            Importar JSON
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (!file) return
+                const reader = new FileReader()
+                reader.onload = () => {
+                  try {
+                    const data = JSON.parse(String(reader.result || '{}'))
+                    Object.entries(data).forEach(([k, v]) => {
+                      if (k.startsWith('inven_') && typeof v === 'string') {
+                        localStorage.setItem(k, v)
+                      }
+                    })
+                    toast.success('Copia de seguridad restaurada. Recarga la app.')
+                  } catch {
+                    toast.error('Archivo JSON inválido')
+                  }
+                }
+                reader.readAsText(file)
+              }}
+            />
+          </label>
+        </div>
+      </div>
         </div>
       </div>
 

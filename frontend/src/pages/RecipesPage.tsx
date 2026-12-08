@@ -21,6 +21,7 @@ import {
 } from '../services/supabase'
 import { triggerHaptic } from '../services/capacitor'
 import { toast } from 'sonner'
+import PantryInventory from '../components/PantryInventory'
 import type { Recipe, RecipeCategory, RecipeDifficulty } from '../types'
 import { SkeletonLoader } from '../components/SkeletonLoader'
 
@@ -266,6 +267,8 @@ export default function RecipesPage() {
           </div>
         </div>
       </div>
+
+      <PantryInventory />
 
       {/* Píldoras de categoría */}
       <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 scrollbar-none">
