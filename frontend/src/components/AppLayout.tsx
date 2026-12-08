@@ -179,17 +179,20 @@ export default function AppLayout() {
       </aside>
 
       {/* ============================ CONTENEDOR PRINCIPAL ============================ */}
-      <div className="relative z-10 flex flex-1 flex-col min-w-0 overflow-x-hidden">
+      <div className="relative z-10 flex flex-1 flex-col min-w-0">
         <div
-          className="sticky top-0 z-30 flex justify-end bg-[var(--bg-main)]/85 px-4 pb-2 backdrop-blur-xl md:px-8 lg:px-12 max-w-6xl w-full mx-auto"
-          style={{ paddingTop: 'calc(var(--sat) + 0.5rem)' }}
+          className="fixed top-0 left-0 right-0 z-40 flex justify-end bg-[var(--bg-main)] px-4 pb-2 md:left-64 lg:left-72 md:px-8 lg:px-12"
+          style={{ paddingTop: 'max(var(--sat), 28px)' }}
         >
-          <SyncStatusBadge />
+          <div className="max-w-6xl w-full mx-auto flex justify-end">
+            <SyncStatusBadge />
+          </div>
         </div>
         <main
           id="main-content"
           tabIndex={-1}
-          className="pb-safe-tabbar flex-1 px-4 py-3 md:px-8 md:py-5 lg:px-12 max-w-6xl w-full mx-auto min-w-0"
+          className="pb-safe-tabbar flex-1 px-4 pb-3 md:px-8 md:pb-5 lg:px-12 max-w-6xl w-full mx-auto min-w-0"
+          style={{ paddingTop: 'calc(max(var(--sat), 28px) + 2.75rem)' }}
         >
           <Outlet />
         </main>

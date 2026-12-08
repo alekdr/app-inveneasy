@@ -32,7 +32,6 @@ const config: CapacitorConfig = {
       checkInterval: 600000
     },
     LocalNotifications: {
-      smallIcon: 'ic_stat_icon_config_sample',
       iconColor: '#7c3aed'
     },
     SplashScreen: {
