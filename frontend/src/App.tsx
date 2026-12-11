@@ -5,6 +5,7 @@ import { SplashScreen } from '@capacitor/splash-screen'
 import { useAuthStore } from './stores/authStore'
 import { initOtaKit } from './services/otakit'
 import { initPushNotifications, syncScheduledReminders } from './services/notifications'
+import { flushPendingDeletes } from './services/api'
 import { setSyncUser } from './services/offline'
 
 // Layout
@@ -49,6 +50,7 @@ function App() {
     const run = async () => {
       await initPushNotifications()
       await syncScheduledReminders()
+      await flushPendingDeletes()
     }
     run()
   }, [user])

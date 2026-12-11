@@ -6,9 +6,10 @@ Los hábitos viven en `public.habits`; el historial en `public.habit_logs`.
 from datetime import date, timedelta
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from supabase import Client, create_client
 
+from app.core.auth import get_authenticated_user_id
 from app.core.config import get_settings
 from app.models.schemas import (
     HabitCreate,
@@ -49,7 +50,7 @@ def _validate_frequency(frequency: Optional[str]) -> None:
 
 
 @router.get("/", response_model=list[HabitInDB])
-def list_habits(user_id: str, only_active: bool = False):
+def list_habits(user_id: str = Depends(get_authenticated_user_id), only_active: bool = False):
     query = get_client().table(TABLE).select("*").eq("user_id", user_id)
     if only_active:
         query = query.eq("is_active", True)
@@ -58,7 +59,7 @@ def list_habits(user_id: str, only_active: bool = False):
 
 
 @router.post("/", response_model=HabitInDB, status_code=status.HTTP_201_CREATED)
-def create_habit(habit: HabitCreate, user_id: str):
+def create_habit(habit: HabitCreate, user_id: str = Depends(get_authenticated_user_id)):
     _validate_frequency(habit.frequency)
 
     payload = habit.model_dump(mode="json")
@@ -78,7 +79,7 @@ def create_habit(habit: HabitCreate, user_id: str):
 
 
 @router.put("/{habit_id}", response_model=HabitInDB)
-def update_habit(habit_id: str, habit: HabitUpdate, user_id: str):
+def update_habit(habit_id: str, habit: HabitUpdate, user_id: str = Depends(get_authenticated_user_id)):
     payload = habit.model_dump(exclude_unset=True, mode="json")
     if not payload:
         raise HTTPException(
@@ -107,7 +108,7 @@ def update_habit(habit_id: str, habit: HabitUpdate, user_id: str):
 
 
 @router.delete("/{habit_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_habit(habit_id: str, user_id: str):
+def delete_habit(habit_id: str, user_id: str = Depends(get_authenticated_user_id)):
     client = get_client()
     existing = (
         client.table(TABLE)
@@ -132,7 +133,7 @@ def delete_habit(habit_id: str, user_id: str):
 
 @router.get("/logs", response_model=list[HabitLogInDB])
 def list_logs(
-    user_id: str,
+    user_id: str = Depends(get_authenticated_user_id),
     habit_id: Optional[str] = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
@@ -149,7 +150,7 @@ def list_logs(
 
 
 @router.post("/logs", response_model=HabitLogInDB, status_code=status.HTTP_201_CREATED)
-def upsert_log(log: HabitLogCreate, user_id: str):
+def upsert_log(log: HabitLogCreate, user_id: str = Depends(get_authenticated_user_id)):
     """Registra o actualiza el progreso de un hábito y recalcula su racha."""
     if log.status not in LOG_STATUSES:
         raise HTTPException(
@@ -223,7 +224,7 @@ def _recalculate_streak(client: Client, habit_id: str, user_id: str) -> None:
 
 
 @router.get("/stats/summary", response_model=dict)
-def get_habits_summary(user_id: str):
+def get_habits_summary(user_id: str = Depends(get_authenticated_user_id)):
     """Resumen de hábitos: activos, completados hoy y mejores rachas."""
     client = get_client()
     today = date.today().isoformat()

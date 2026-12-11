@@ -7,9 +7,10 @@ Las rutinas viven en `public.routines`; el historial de cumplimiento en
 from datetime import date, datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from supabase import Client, create_client
 
+from app.core.auth import get_authenticated_user_id
 from app.core.config import get_settings
 from app.models.schemas import (
     RoutineCreate,
@@ -50,7 +51,7 @@ def _validate_frequency(frequency: Optional[str]) -> None:
 
 
 @router.get("/", response_model=list[RoutineInDB])
-def list_routines(user_id: str, only_active: bool = False):
+def list_routines(user_id: str = Depends(get_authenticated_user_id), only_active: bool = False):
     query = get_client().table(TABLE).select("*").eq("user_id", user_id)
     if only_active:
         query = query.eq("is_active", True)
@@ -59,7 +60,7 @@ def list_routines(user_id: str, only_active: bool = False):
 
 
 @router.post("/", response_model=RoutineInDB, status_code=status.HTTP_201_CREATED)
-def create_routine(routine: RoutineCreate, user_id: str):
+def create_routine(routine: RoutineCreate, user_id: str = Depends(get_authenticated_user_id)):
     _validate_frequency(routine.frequency)
 
     payload = routine.model_dump(mode="json")
@@ -77,7 +78,7 @@ def create_routine(routine: RoutineCreate, user_id: str):
 
 
 @router.put("/{routine_id}", response_model=RoutineInDB)
-def update_routine(routine_id: str, routine: RoutineUpdate, user_id: str):
+def update_routine(routine_id: str, routine: RoutineUpdate, user_id: str = Depends(get_authenticated_user_id)):
     payload = routine.model_dump(exclude_unset=True, mode="json")
     if not payload:
         raise HTTPException(
@@ -106,7 +107,7 @@ def update_routine(routine_id: str, routine: RoutineUpdate, user_id: str):
 
 
 @router.delete("/{routine_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_routine(routine_id: str, user_id: str):
+def delete_routine(routine_id: str, user_id: str = Depends(get_authenticated_user_id)):
     client = get_client()
     existing = (
         client.table(TABLE)
@@ -130,7 +131,7 @@ def delete_routine(routine_id: str, user_id: str):
 # ============================================================
 
 @router.get("/logs", response_model=list[RoutineLogInDB])
-def list_logs(user_id: str, log_date: Optional[str] = None):
+def list_logs(user_id: str = Depends(get_authenticated_user_id), log_date: Optional[str] = None):
     query = get_client().table(LOGS_TABLE).select("*").eq("user_id", user_id)
     if log_date:
         query = query.eq("log_date", log_date)
@@ -139,7 +140,7 @@ def list_logs(user_id: str, log_date: Optional[str] = None):
 
 
 @router.post("/logs", response_model=RoutineLogInDB, status_code=status.HTTP_201_CREATED)
-def upsert_log(log: RoutineLogCreate, user_id: str):
+def upsert_log(log: RoutineLogCreate, user_id: str = Depends(get_authenticated_user_id)):
     """Registra o actualiza el estado de una rutina para una fecha."""
     if log.status not in LOG_STATUSES:
         raise HTTPException(
@@ -172,7 +173,7 @@ def upsert_log(log: RoutineLogCreate, user_id: str):
 
 
 @router.get("/stats/summary", response_model=dict)
-def get_routines_summary(user_id: str):
+def get_routines_summary(user_id: str = Depends(get_authenticated_user_id)):
     """Resumen de cumplimiento de rutinas (hoy y total)."""
     client = get_client()
     today = date.today().isoformat()

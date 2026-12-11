@@ -7,9 +7,10 @@ El historial de recetas cocinadas vive en `public.recipe_logs`.
 from datetime import date, datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from supabase import Client, create_client
 
+from app.core.auth import get_authenticated_user_id
 from app.core.config import get_settings
 from app.models.schemas import (
     RecipeCreate,
@@ -63,7 +64,7 @@ def _validate_difficulty(difficulty: Optional[str]) -> None:
 
 @router.get("/", response_model=list[RecipeInDB])
 def list_recipes(
-    user_id: str,
+    user_id: str = Depends(get_authenticated_user_id),
     category: Optional[str] = None,
     difficulty: Optional[str] = None,
     only_favorites: bool = False,
@@ -90,7 +91,7 @@ def list_recipes(
 
 
 @router.get("/stats/summary", response_model=dict)
-def get_recipes_summary(user_id: str):
+def get_recipes_summary(user_id: str = Depends(get_authenticated_user_id)):
     """Resumen estadístico de las recetas del usuario."""
     client = get_client()
     recipes_res = client.table(TABLE).select("id, category, is_favorite").eq("user_id", user_id).execute()
@@ -120,7 +121,7 @@ def get_recipes_summary(user_id: str):
 
 
 @router.get("/{recipe_id}", response_model=RecipeInDB)
-def get_recipe(recipe_id: str, user_id: str):
+def get_recipe(recipe_id: str, user_id: str = Depends(get_authenticated_user_id)):
     """Obtiene una receta específica del usuario."""
     response = (
         get_client()
@@ -141,7 +142,7 @@ def get_recipe(recipe_id: str, user_id: str):
 
 
 @router.post("/", response_model=RecipeInDB, status_code=status.HTTP_201_CREATED)
-def create_recipe(recipe: RecipeCreate, user_id: str):
+def create_recipe(recipe: RecipeCreate, user_id: str = Depends(get_authenticated_user_id)):
     """Crea una nueva receta para el usuario."""
     _validate_category(recipe.category)
     _validate_difficulty(recipe.difficulty)
@@ -161,7 +162,7 @@ def create_recipe(recipe: RecipeCreate, user_id: str):
 
 
 @router.put("/{recipe_id}", response_model=RecipeInDB)
-def update_recipe(recipe_id: str, recipe_update: RecipeUpdate, user_id: str):
+def update_recipe(recipe_id: str, recipe_update: RecipeUpdate, user_id: str = Depends(get_authenticated_user_id)):
     """Actualiza una receta existente del usuario."""
     payload = recipe_update.model_dump(exclude_unset=True, mode="json")
 
@@ -195,7 +196,7 @@ def update_recipe(recipe_id: str, recipe_update: RecipeUpdate, user_id: str):
 
 
 @router.delete("/{recipe_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_recipe(recipe_id: str, user_id: str):
+def delete_recipe(recipe_id: str, user_id: str = Depends(get_authenticated_user_id)):
     """Elimina una receta del usuario."""
     client = get_client()
     existing = (
@@ -225,7 +226,7 @@ def delete_recipe(recipe_id: str, user_id: str):
     response_model=RecipeLogInDB,
     status_code=status.HTTP_201_CREATED,
 )
-def cook_recipe(recipe_id: str, log: RecipeLogCreate, user_id: str):
+def cook_recipe(recipe_id: str, log: RecipeLogCreate, user_id: str = Depends(get_authenticated_user_id)):
     """Registra que el usuario cocinó una receta (con rating opcional)."""
     client = get_client()
 
@@ -264,7 +265,7 @@ def cook_recipe(recipe_id: str, log: RecipeLogCreate, user_id: str):
 @router.get("/{recipe_id}/logs", response_model=list[RecipeLogInDB])
 def list_recipe_logs(
     recipe_id: str,
-    user_id: str,
+    user_id: str = Depends(get_authenticated_user_id),
     limit: int = Query(default=50, ge=1, le=200),
 ):
     """Historial de veces que se cocinó una receta."""

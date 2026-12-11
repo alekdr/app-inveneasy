@@ -1,7 +1,8 @@
 """
 Endpoints para manejo de imágenes con Cloudinary
 """
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
+from app.core.auth import get_authenticated_user_id
 from app.core.config import get_settings
 import traceback
 
@@ -9,7 +10,10 @@ router = APIRouter(prefix="/api", tags=["images"])
 
 
 @router.post("/upload-image")
-async def upload_image(file: UploadFile = File(...)):
+async def upload_image(
+    file: UploadFile = File(...),
+    user_id: str = Depends(get_authenticated_user_id),
+):
     """
     Sube una imagen a Cloudinary y devuelve la URL optimizada.
     """
@@ -57,7 +61,10 @@ async def upload_image(file: UploadFile = File(...)):
 
 
 @router.delete("/delete-image/{public_id:path}")
-async def delete_image(public_id: str):
+async def delete_image(
+    public_id: str,
+    user_id: str = Depends(get_authenticated_user_id),
+):
     """Elimina una imagen de Cloudinary por su public_id"""
     settings = get_settings()
 

@@ -6,9 +6,10 @@ Los ítems viven en `public.wishlist_items`.
 from datetime import date, datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from supabase import Client, create_client
 
+from app.core.auth import get_authenticated_user_id
 from app.core.config import get_settings
 from app.models.schemas import (
     WishlistItemCreate,
@@ -37,7 +38,7 @@ def get_client() -> Client:
 
 @router.get("/", response_model=list[WishlistItemInDB])
 def list_items(
-    user_id: str,
+    user_id: str = Depends(get_authenticated_user_id),
     category: Optional[str] = None,
     only_pending: bool = False,
     search: Optional[str] = None,
@@ -56,7 +57,7 @@ def list_items(
 
 
 @router.post("/", response_model=WishlistItemInDB, status_code=status.HTTP_201_CREATED)
-def create_item(item: WishlistItemCreate, user_id: str):
+def create_item(item: WishlistItemCreate, user_id: str = Depends(get_authenticated_user_id)):
     payload = item.model_dump(mode="json")
     payload["user_id"] = user_id
 
@@ -72,7 +73,7 @@ def create_item(item: WishlistItemCreate, user_id: str):
 
 
 @router.put("/{item_id}", response_model=WishlistItemInDB)
-def update_item(item_id: str, item: WishlistItemUpdate, user_id: str):
+def update_item(item_id: str, item: WishlistItemUpdate, user_id: str = Depends(get_authenticated_user_id)):
     payload = item.model_dump(exclude_unset=True, mode="json")
     if not payload:
         raise HTTPException(
@@ -104,7 +105,7 @@ def update_item(item_id: str, item: WishlistItemUpdate, user_id: str):
 
 
 @router.patch("/{item_id}/toggle-purchased", response_model=WishlistItemInDB)
-def toggle_purchased(item_id: str, user_id: str):
+def toggle_purchased(item_id: str, user_id: str = Depends(get_authenticated_user_id)):
     """Marca o desmarca un ítem como comprado."""
     client = get_client()
     existing = (
@@ -145,7 +146,7 @@ def toggle_purchased(item_id: str, user_id: str):
 
 
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_item(item_id: str, user_id: str):
+def delete_item(item_id: str, user_id: str = Depends(get_authenticated_user_id)):
     client = get_client()
     existing = (
         client.table(TABLE)
@@ -165,7 +166,7 @@ def delete_item(item_id: str, user_id: str):
 
 
 @router.get("/stats/summary", response_model=dict)
-def get_wishlist_summary(user_id: str):
+def get_wishlist_summary(user_id: str = Depends(get_authenticated_user_id)):
     """Resumen de la lista de deseos: pendientes, comprados y valor estimado."""
     items = (
         get_client()

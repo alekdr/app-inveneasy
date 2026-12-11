@@ -6,9 +6,10 @@ Los eventos viven en `public.calendar_events`.
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from supabase import Client, create_client
 
+from app.core.auth import get_authenticated_user_id
 from app.core.config import get_settings
 from app.models.schemas import (
     CalendarEventCreate,
@@ -54,7 +55,7 @@ def _validate_event_type(event_type: Optional[str]) -> None:
 
 @router.get("/", response_model=list[CalendarEventInDB])
 def list_events(
-    user_id: str,
+    user_id: str = Depends(get_authenticated_user_id),
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     event_type: Optional[str] = None,
@@ -76,7 +77,7 @@ def list_events(
 
 
 @router.post("/", response_model=CalendarEventInDB, status_code=status.HTTP_201_CREATED)
-def create_event(event: CalendarEventCreate, user_id: str):
+def create_event(event: CalendarEventCreate, user_id: str = Depends(get_authenticated_user_id)):
     _validate_event_type(event.event_type)
 
     payload = event.model_dump(mode="json")
@@ -94,7 +95,7 @@ def create_event(event: CalendarEventCreate, user_id: str):
 
 
 @router.put("/{event_id}", response_model=CalendarEventInDB)
-def update_event(event_id: str, event: CalendarEventUpdate, user_id: str):
+def update_event(event_id: str, event: CalendarEventUpdate, user_id: str = Depends(get_authenticated_user_id)):
     payload = event.model_dump(exclude_unset=True, mode="json")
     if not payload:
         raise HTTPException(
@@ -125,7 +126,7 @@ def update_event(event_id: str, event: CalendarEventUpdate, user_id: str):
 
 
 @router.patch("/{event_id}/toggle", response_model=CalendarEventInDB)
-def toggle_event(event_id: str, user_id: str):
+def toggle_event(event_id: str, user_id: str = Depends(get_authenticated_user_id)):
     """Marca el evento como completado o pendiente."""
     client = get_client()
     existing = (
@@ -164,7 +165,7 @@ def toggle_event(event_id: str, user_id: str):
 
 
 @router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_event(event_id: str, user_id: str):
+def delete_event(event_id: str, user_id: str = Depends(get_authenticated_user_id)):
     client = get_client()
     existing = (
         client.table(TABLE)
@@ -184,7 +185,7 @@ def delete_event(event_id: str, user_id: str):
 
 
 @router.get("/stats/summary", response_model=dict)
-def get_calendar_summary(user_id: str):
+def get_calendar_summary(user_id: str = Depends(get_authenticated_user_id)):
     """Resumen del calendario: pendientes, completados y próximos eventos."""
     from datetime import date
 

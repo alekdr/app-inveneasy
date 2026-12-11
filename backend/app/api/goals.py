@@ -7,9 +7,10 @@ Este router usa el cliente oficial de Supabase (No requiere SQLAlchemy).
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from supabase import Client, create_client
 
+from app.core.auth import get_authenticated_user_id
 from app.core.config import get_settings
 from app.models.schemas import GoalCreate, GoalInDB, GoalProgress, GoalUpdate
 
@@ -68,7 +69,7 @@ def days_remaining(goal: dict) -> Optional[int]:
 
 
 @router.get("/", response_model=list[GoalInDB])
-def list_goals(user_id: str, goal_type: Optional[str] = None):
+def list_goals(user_id: str = Depends(get_authenticated_user_id), goal_type: Optional[str] = None):
     """Lista las metas de un usuario, opcionalmente filtradas por tipo."""
     query = get_client().table(TABLE).select("*").eq("user_id", user_id)
 
@@ -80,7 +81,7 @@ def list_goals(user_id: str, goal_type: Optional[str] = None):
 
 
 @router.post("/", response_model=GoalInDB, status_code=status.HTTP_201_CREATED)
-def create_goal(goal: GoalCreate, user_id: str):
+def create_goal(goal: GoalCreate, user_id: str = Depends(get_authenticated_user_id)):
     """Crea una nueva meta para el usuario."""
     payload = goal.model_dump(mode="json")
     payload.update(
@@ -104,7 +105,7 @@ def create_goal(goal: GoalCreate, user_id: str):
 
 
 @router.put("/{goal_id}", response_model=GoalInDB)
-def update_goal(goal_id: str, goal_update: GoalUpdate, user_id: str):
+def update_goal(goal_id: str, goal_update: GoalUpdate, user_id: str = Depends(get_authenticated_user_id)):
     """Actualiza una meta existente del usuario."""
     payload = goal_update.model_dump(exclude_unset=True, mode="json")
 
@@ -145,7 +146,7 @@ def update_goal(goal_id: str, goal_update: GoalUpdate, user_id: str):
 
 
 @router.delete("/{goal_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_goal(goal_id: str, user_id: str):
+def delete_goal(goal_id: str, user_id: str = Depends(get_authenticated_user_id)):
     """Elimina una meta del usuario."""
     client = get_client()
     existing = (
@@ -167,7 +168,7 @@ def delete_goal(goal_id: str, user_id: str):
 
 
 @router.get("/stats/summary", response_model=dict)
-def get_goals_summary(user_id: str):
+def get_goals_summary(user_id: str = Depends(get_authenticated_user_id)):
     """Resumen estadístico de todas las metas del usuario."""
     response = get_client().table(TABLE).select("*").eq("user_id", user_id).execute()
     goals = response.data or []
@@ -218,7 +219,7 @@ def get_goals_summary(user_id: str):
 
 
 @router.get("/{goal_id}/progress", response_model=GoalProgress)
-def get_goal_progress(goal_id: str, user_id: str):
+def get_goal_progress(goal_id: str, user_id: str = Depends(get_authenticated_user_id)):
     """Obtiene el progreso detallado de una meta específica."""
     response = (
         get_client()

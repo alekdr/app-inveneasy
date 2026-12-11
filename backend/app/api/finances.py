@@ -9,9 +9,10 @@ Tablas en Supabase PostgreSQL:
 from datetime import date, datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from supabase import Client, create_client
 
+from app.core.auth import get_authenticated_user_id
 from app.core.config import get_settings
 from app.models.schemas import (
     SavingCreate,
@@ -58,7 +59,7 @@ def _not_found(detail: str) -> HTTPException:
 
 @router.get("/transactions", response_model=list[TransactionInDB])
 def list_transactions(
-    user_id: str,
+    user_id: str = Depends(get_authenticated_user_id),
     tx_type: Optional[str] = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
@@ -84,7 +85,7 @@ def list_transactions(
     response_model=TransactionInDB,
     status_code=status.HTTP_201_CREATED,
 )
-def create_transaction(tx: TransactionCreate, user_id: str):
+def create_transaction(tx: TransactionCreate, user_id: str = Depends(get_authenticated_user_id)):
     if tx.type not in TX_TYPES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -107,7 +108,7 @@ def create_transaction(tx: TransactionCreate, user_id: str):
 
 
 @router.put("/transactions/{tx_id}", response_model=TransactionInDB)
-def update_transaction(tx_id: str, tx: TransactionUpdate, user_id: str):
+def update_transaction(tx_id: str, tx: TransactionUpdate, user_id: str = Depends(get_authenticated_user_id)):
     payload = tx.model_dump(exclude_unset=True, mode="json")
     if not payload:
         raise HTTPException(
@@ -137,7 +138,7 @@ def update_transaction(tx_id: str, tx: TransactionUpdate, user_id: str):
 
 
 @router.delete("/transactions/{tx_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_transaction(tx_id: str, user_id: str):
+def delete_transaction(tx_id: str, user_id: str = Depends(get_authenticated_user_id)):
     client = get_client()
     existing = (
         client.table(TX_TABLE)
@@ -158,7 +159,7 @@ def delete_transaction(tx_id: str, user_id: str):
 # ============================================================
 
 @router.get("/shopping", response_model=list[ShoppingItemInDB])
-def list_shopping(user_id: str, only_pending: bool = False):
+def list_shopping(user_id: str = Depends(get_authenticated_user_id), only_pending: bool = False):
     query = get_client().table(SHOPPING_TABLE).select("*").eq("user_id", user_id)
     if only_pending:
         query = query.eq("is_purchased", False)
@@ -169,7 +170,7 @@ def list_shopping(user_id: str, only_pending: bool = False):
 @router.post(
     "/shopping", response_model=ShoppingItemInDB, status_code=status.HTTP_201_CREATED
 )
-def create_shopping_item(item: ShoppingItemCreate, user_id: str):
+def create_shopping_item(item: ShoppingItemCreate, user_id: str = Depends(get_authenticated_user_id)):
     payload = item.model_dump(mode="json")
     payload["user_id"] = user_id
 
@@ -185,7 +186,7 @@ def create_shopping_item(item: ShoppingItemCreate, user_id: str):
 
 
 @router.put("/shopping/{item_id}", response_model=ShoppingItemInDB)
-def update_shopping_item(item_id: str, item: ShoppingItemUpdate, user_id: str):
+def update_shopping_item(item_id: str, item: ShoppingItemUpdate, user_id: str = Depends(get_authenticated_user_id)):
     payload = item.model_dump(exclude_unset=True, mode="json")
     if not payload:
         raise HTTPException(
@@ -212,7 +213,7 @@ def update_shopping_item(item_id: str, item: ShoppingItemUpdate, user_id: str):
 
 
 @router.delete("/shopping/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_shopping_item(item_id: str, user_id: str):
+def delete_shopping_item(item_id: str, user_id: str = Depends(get_authenticated_user_id)):
     client = get_client()
     existing = (
         client.table(SHOPPING_TABLE)
@@ -235,7 +236,7 @@ def delete_shopping_item(item_id: str, user_id: str):
 # ============================================================
 
 @router.get("/savings", response_model=list[SavingInDB])
-def list_savings(user_id: str, saving_type: Optional[str] = None):
+def list_savings(user_id: str = Depends(get_authenticated_user_id), saving_type: Optional[str] = None):
     query = get_client().table(SAVINGS_TABLE).select("*").eq("user_id", user_id)
     if saving_type:
         query = query.eq("saving_type", saving_type)
@@ -244,7 +245,7 @@ def list_savings(user_id: str, saving_type: Optional[str] = None):
 
 
 @router.post("/savings", response_model=SavingInDB, status_code=status.HTTP_201_CREATED)
-def create_saving(saving: SavingCreate, user_id: str):
+def create_saving(saving: SavingCreate, user_id: str = Depends(get_authenticated_user_id)):
     if saving.saving_type not in SAVING_TYPES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -267,7 +268,7 @@ def create_saving(saving: SavingCreate, user_id: str):
 
 
 @router.delete("/savings/{saving_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_saving(saving_id: str, user_id: str):
+def delete_saving(saving_id: str, user_id: str = Depends(get_authenticated_user_id)):
     client = get_client()
     existing = (
         client.table(SAVINGS_TABLE)
@@ -290,7 +291,7 @@ def delete_saving(saving_id: str, user_id: str):
 # ============================================================
 
 @router.get("/stats/summary", response_model=dict)
-def get_finances_summary(user_id: str):
+def get_finances_summary(user_id: str = Depends(get_authenticated_user_id)):
     """Resumen financiero total: ingresos, gastos, balance y ahorros."""
     client = get_client()
 

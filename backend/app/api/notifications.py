@@ -10,9 +10,10 @@ NOTA: El envío real de push requiere configurar credenciales FCM/APNs
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from supabase import Client, create_client
 
+from app.core.auth import get_authenticated_user_id
 from app.core.config import get_settings
 from app.models.schemas import DeviceRegister, NotificationPreferences, NotificationSend
 
@@ -37,7 +38,10 @@ def get_client() -> Client:
 
 
 @router.post("/register-device", status_code=status.HTTP_201_CREATED)
-def register_device(device: DeviceRegister):
+def register_device(
+    device: DeviceRegister,
+    user_id: str = Depends(get_authenticated_user_id),
+):
     """Registra (o actualiza) el token push de un dispositivo."""
     if device.platform not in PLATFORMS:
         raise HTTPException(
@@ -46,7 +50,7 @@ def register_device(device: DeviceRegister):
         )
 
     payload = {
-        "user_id": device.user_id,
+        "user_id": user_id,
         "token": device.token,
         "platform": device.platform,
         "updated_at": datetime.now(timezone.utc).isoformat(),
@@ -69,14 +73,14 @@ def register_device(device: DeviceRegister):
 
 
 @router.delete("/unregister-device", status_code=status.HTTP_204_NO_CONTENT)
-def unregister_device(user_id: str, token: str):
+def unregister_device(token: str, user_id: str = Depends(get_authenticated_user_id)):
     """Elimina un token push (ej. al cerrar sesión o desinstalar)."""
     get_client().table(DEVICES_TABLE).delete().eq("user_id", user_id).eq("token", token).execute()
     return None
 
 
 @router.get("/devices", response_model=list[dict])
-def list_devices(user_id: str):
+def list_devices(user_id: str = Depends(get_authenticated_user_id)):
     """Lista los dispositivos registrados del usuario."""
     response = (
         get_client()
@@ -90,7 +94,7 @@ def list_devices(user_id: str):
 
 
 @router.get("/preferences", response_model=NotificationPreferences)
-def get_preferences(user_id: str):
+def get_preferences(user_id: str = Depends(get_authenticated_user_id)):
     """Obtiene las preferencias de notificaciones (crea las de defecto si faltan)."""
     client = get_client()
     response = (
@@ -110,7 +114,10 @@ def get_preferences(user_id: str):
 
 
 @router.put("/preferences", response_model=NotificationPreferences)
-def update_preferences(user_id: str, prefs: NotificationPreferences):
+def update_preferences(
+    prefs: NotificationPreferences,
+    user_id: str = Depends(get_authenticated_user_id),
+):
     """Actualiza las preferencias de notificaciones del usuario."""
     payload = prefs.model_dump()
     payload["user_id"] = user_id
@@ -133,7 +140,11 @@ def update_preferences(user_id: str, prefs: NotificationPreferences):
 
 
 @router.post("/send", status_code=status.HTTP_501_NOT_IMPLEMENTED)
-def send_notification(payload: NotificationSend, dry_run: Optional[bool] = True):
+def send_notification(
+    payload: NotificationSend,
+    dry_run: Optional[bool] = True,
+    user_id: str = Depends(get_authenticated_user_id),
+):
     """
     Envía una notificación push al usuario (placeholder).
 
@@ -148,7 +159,7 @@ def send_notification(payload: NotificationSend, dry_run: Optional[bool] = True)
             get_client()
             .table(DEVICES_TABLE)
             .select("id, platform")
-            .eq("user_id", payload.user_id)
+            .eq("user_id", user_id)
             .execute()
         )
         return {

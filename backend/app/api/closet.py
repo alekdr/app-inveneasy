@@ -6,9 +6,10 @@ Las tablas viven en Supabase PostgreSQL (`closet_categories`,
 """
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from supabase import Client, create_client
 
+from app.core.auth import get_authenticated_user_id
 from app.core.config import get_settings
 from app.models.schemas import (
     ClosetCategoryCreate,
@@ -50,7 +51,7 @@ def _not_found(detail: str) -> HTTPException:
 # ============================================================
 
 @router.get("/categories", response_model=list[ClosetCategoryInDB])
-def list_categories(user_id: str):
+def list_categories(user_id: str = Depends(get_authenticated_user_id)):
     response = (
         get_client()
         .table(CATEGORIES_TABLE)
@@ -67,7 +68,7 @@ def list_categories(user_id: str):
     response_model=ClosetCategoryInDB,
     status_code=status.HTTP_201_CREATED,
 )
-def create_category(category: ClosetCategoryCreate, user_id: str):
+def create_category(category: ClosetCategoryCreate, user_id: str = Depends(get_authenticated_user_id)):
     payload = category.model_dump(mode="json")
     payload["user_id"] = user_id
 
@@ -83,7 +84,7 @@ def create_category(category: ClosetCategoryCreate, user_id: str):
 
 
 @router.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_category(category_id: str, user_id: str):
+def delete_category(category_id: str, user_id: str = Depends(get_authenticated_user_id)):
     client = get_client()
     existing = (
         client.table(CATEGORIES_TABLE)
@@ -106,7 +107,7 @@ def delete_category(category_id: str, user_id: str):
 # ============================================================
 
 @router.get("/subcategories", response_model=list[ClosetSubcategoryInDB])
-def list_subcategories(user_id: str, category_id: str | None = None):
+def list_subcategories(user_id: str = Depends(get_authenticated_user_id), category_id: str | None = None):
     query = get_client().table(SUBCATEGORIES_TABLE).select("*").eq("user_id", user_id)
     if category_id:
         query = query.eq("category_id", category_id)
@@ -119,7 +120,7 @@ def list_subcategories(user_id: str, category_id: str | None = None):
     response_model=ClosetSubcategoryInDB,
     status_code=status.HTTP_201_CREATED,
 )
-def create_subcategory(subcategory: ClosetSubcategoryCreate, user_id: str):
+def create_subcategory(subcategory: ClosetSubcategoryCreate, user_id: str = Depends(get_authenticated_user_id)):
     payload = subcategory.model_dump(mode="json")
     payload["user_id"] = user_id
 
@@ -135,7 +136,7 @@ def create_subcategory(subcategory: ClosetSubcategoryCreate, user_id: str):
 
 
 @router.delete("/subcategories/{subcategory_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_subcategory(subcategory_id: str, user_id: str):
+def delete_subcategory(subcategory_id: str, user_id: str = Depends(get_authenticated_user_id)):
     client = get_client()
     existing = (
         client.table(SUBCATEGORIES_TABLE)
@@ -158,7 +159,7 @@ def delete_subcategory(subcategory_id: str, user_id: str):
 # ============================================================
 
 @router.get("/items", response_model=list[ClosetItemInDB])
-def list_items(user_id: str, subcategory_id: str | None = None):
+def list_items(user_id: str = Depends(get_authenticated_user_id), subcategory_id: str | None = None):
     query = get_client().table(ITEMS_TABLE).select("*").eq("user_id", user_id)
     if subcategory_id:
         query = query.eq("subcategory_id", subcategory_id)
@@ -167,7 +168,7 @@ def list_items(user_id: str, subcategory_id: str | None = None):
 
 
 @router.post("/items", response_model=ClosetItemInDB, status_code=status.HTTP_201_CREATED)
-def create_item(item: ClosetItemCreate, user_id: str):
+def create_item(item: ClosetItemCreate, user_id: str = Depends(get_authenticated_user_id)):
     payload = item.model_dump(mode="json")
     payload["user_id"] = user_id
 
@@ -183,7 +184,7 @@ def create_item(item: ClosetItemCreate, user_id: str):
 
 
 @router.put("/items/{item_id}", response_model=ClosetItemInDB)
-def update_item(item_id: str, item: ClosetItemUpdate, user_id: str):
+def update_item(item_id: str, item: ClosetItemUpdate, user_id: str = Depends(get_authenticated_user_id)):
     payload = item.model_dump(exclude_unset=True, mode="json")
     if not payload:
         raise HTTPException(
@@ -209,7 +210,7 @@ def update_item(item_id: str, item: ClosetItemUpdate, user_id: str):
 
 
 @router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_item(item_id: str, user_id: str):
+def delete_item(item_id: str, user_id: str = Depends(get_authenticated_user_id)):
     client = get_client()
     existing = (
         client.table(ITEMS_TABLE)
@@ -226,7 +227,7 @@ def delete_item(item_id: str, user_id: str):
 
 
 @router.get("/stats/summary", response_model=dict)
-def get_closet_summary(user_id: str):
+def get_closet_summary(user_id: str = Depends(get_authenticated_user_id)):
     """Resumen del armario: totales por categoría y subcategoría."""
     client = get_client()
     categories = (
