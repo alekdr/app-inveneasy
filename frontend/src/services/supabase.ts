@@ -1,5 +1,27 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Recipe, RecipeLog, RecipeCategory, RecipeDifficulty } from '../types'
+import { cachedRead, markNetworkFailure, readCache, writeCache } from './offline/query-cache'
+import { enqueueOperation } from './offline/sync-queue'
+
+/** Errores de red (sin conexión) en lugar de errores reales del servidor. */
+function isOfflineError(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
+  const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase()
+  return (
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('network error') ||
+    msg.includes('load failed') ||
+    msg.includes('timeout')
+  )
+}
+
+function newId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
 
 const supabaseUrl =
   import.meta.env.VITE_SUPABASE_URL || 'https://wpanurtrwzenzembfivt.supabase.co'
@@ -18,6 +40,10 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 // ===== Servicios de Categorías =====
 
 export async function fetchCategories() {
+  return cachedRead('closet_categories', fetchCategoriesRemote)
+}
+
+async function fetchCategoriesRemote() {
   const { data, error } = await supabase
     .from('closet_categories')
     .select(`
@@ -43,44 +69,119 @@ export async function createCategory(name: string) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Usuario no autenticado')
 
-  const { data, error } = await supabase
-    .from('closet_categories')
-    .insert({
+  try {
+    const { data, error } = await supabase
+      .from('closet_categories')
+      .insert({
+        user_id: user.id,
+        name,
+      })
+      .select()
+      .single()
+
+    if (error) throw error
+    return data
+  } catch (err) {
+    if (!isOfflineError(err)) throw err
+
+    // Sin conexión: se guarda localmente y se sube al volver la red.
+    const payload = {
+      id: newId(),
       user_id: user.id,
       name,
+      sort_order: 0,
+      created_at: new Date().toISOString(),
+    }
+    await enqueueOperation({
+      user_id: user.id,
+      table: 'closet_categories',
+      record_id: payload.id,
+      action: 'insert',
+      payload,
     })
-    .select()
-    .single()
-
-  if (error) throw error
-  return data
+    const cached = (await readCache<any[]>('closet_categories')) ?? []
+    await writeCache('closet_categories', [
+      { ...payload, item_count: 0, closet_subcategories: [] },
+      ...cached,
+    ])
+    markNetworkFailure()
+    return { ...payload, item_count: 0 }
+  }
 }
 
 export async function updateCategory(categoryId: string, name: string) {
-  const { data, error } = await supabase
-    .from('closet_categories')
-    .update({ name })
-    .eq('id', categoryId)
-    .select()
-    .single()
+  try {
+    const { data, error } = await supabase
+      .from('closet_categories')
+      .update({ name })
+      .eq('id', categoryId)
+      .select()
+      .single()
 
-  if (error) throw error
-  return data
+    if (error) throw error
+    return data
+  } catch (err) {
+    if (!isOfflineError(err)) throw err
+
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) throw err
+
+    await enqueueOperation({
+      user_id: user.id,
+      table: 'closet_categories',
+      record_id: categoryId,
+      action: 'update',
+      payload: { name },
+    })
+    const cached = (await readCache<any[]>('closet_categories')) ?? []
+    await writeCache(
+      'closet_categories',
+      cached.map((c) => (c.id === categoryId ? { ...c, name } : c))
+    )
+    markNetworkFailure()
+    return { id: categoryId, name }
+  }
 }
 
 export async function deleteCategory(categoryId: string) {
-  const { error } = await supabase
-    .from('closet_categories')
-    .delete()
-    .eq('id', categoryId)
+  try {
+    const { error } = await supabase
+      .from('closet_categories')
+      .delete()
+      .eq('id', categoryId)
 
-  if (error) throw error
-  return true
+    if (error) throw error
+    return true
+  } catch (err) {
+    if (!isOfflineError(err)) throw err
+
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) throw err
+
+    await enqueueOperation({
+      user_id: user.id,
+      table: 'closet_categories',
+      record_id: categoryId,
+      action: 'delete',
+      payload: { id: categoryId },
+    })
+    const cached = (await readCache<any[]>('closet_categories')) ?? []
+    await writeCache(
+      'closet_categories',
+      cached.filter((c) => c.id !== categoryId)
+    )
+    markNetworkFailure()
+    return true
+  }
 }
 
 // ===== Servicios de Subcategorías =====
 
 export async function fetchSubcategories(categoryId: string) {
+  return cachedRead(`closet_subcategories:${categoryId}`, () => fetchSubcategoriesRemote(categoryId))
+}
+
+async function fetchSubcategoriesRemote(categoryId: string) {
   const { data, error } = await supabase
     .from('closet_subcategories')
     .select(`
@@ -103,18 +204,43 @@ export async function createSubcategory(categoryId: string, name: string) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Usuario no autenticado')
 
-  const { data, error } = await supabase
-    .from('closet_subcategories')
-    .insert({
+  try {
+    const { data, error } = await supabase
+      .from('closet_subcategories')
+      .insert({
+        category_id: categoryId,
+        user_id: user.id,
+        name,
+      })
+      .select()
+      .single()
+
+    if (error) throw error
+    return data
+  } catch (err) {
+    if (!isOfflineError(err)) throw err
+
+    const payload = {
+      id: newId(),
       category_id: categoryId,
       user_id: user.id,
       name,
+      sort_order: 0,
+      created_at: new Date().toISOString(),
+    }
+    await enqueueOperation({
+      user_id: user.id,
+      table: 'closet_subcategories',
+      record_id: payload.id,
+      action: 'insert',
+      payload,
     })
-    .select()
-    .single()
-
-  if (error) throw error
-  return data
+    const cacheKey = `closet_subcategories:${categoryId}`
+    const cached = (await readCache<any[]>(cacheKey)) ?? []
+    await writeCache(cacheKey, [{ ...payload, item_count: 0 }, ...cached])
+    markNetworkFailure()
+    return { ...payload, item_count: 0 }
+  }
 }
 
 export async function updateSubcategory(subcategoryId: string, name: string) {
@@ -130,18 +256,39 @@ export async function updateSubcategory(subcategoryId: string, name: string) {
 }
 
 export async function deleteSubcategory(subcategoryId: string) {
-  const { error } = await supabase
-    .from('closet_subcategories')
-    .delete()
-    .eq('id', subcategoryId)
+  try {
+    const { error } = await supabase
+      .from('closet_subcategories')
+      .delete()
+      .eq('id', subcategoryId)
 
-  if (error) throw error
-  return true
+    if (error) throw error
+    return true
+  } catch (err) {
+    if (!isOfflineError(err)) throw err
+
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) throw err
+
+    await enqueueOperation({
+      user_id: user.id,
+      table: 'closet_subcategories',
+      record_id: subcategoryId,
+      action: 'delete',
+      payload: { id: subcategoryId },
+    })
+    markNetworkFailure()
+    return true
+  }
 }
 
 // ===== Servicios de Items =====
 
 export async function fetchItems(subcategoryId: string) {
+  return cachedRead(`closet_items:${subcategoryId}`, () => fetchItemsRemote(subcategoryId))
+}
+
+async function fetchItemsRemote(subcategoryId: string) {
   const { data, error } = await supabase
     .from('closet_items')
     .select('*')
@@ -197,6 +344,10 @@ export async function deleteItem(itemId: string) {
 // ===== Servicios de Lista de Deseos (Wishlist) =====
 
 export async function fetchWishlist() {
+  return cachedRead('wishlist', fetchWishlistRemote)
+}
+
+async function fetchWishlistRemote() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return []
 
@@ -276,6 +427,12 @@ export async function deleteWishlistItem(id: string) {
 // ===== Servicios de Calendario =====
 
 export async function fetchCalendarEvents(startDate: string, endDate: string) {
+  return cachedRead(`calendar_events:${startDate}:${endDate}`, () =>
+    fetchCalendarEventsRemote(startDate, endDate)
+  )
+}
+
+async function fetchCalendarEventsRemote(startDate: string, endDate: string) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return []
 
@@ -350,6 +507,10 @@ export async function deleteCalendarEvent(id: string) {
 // ===== Servicios de Hábitos (Mogged) =====
 
 export async function fetchHabits(dateStr: string) {
+  return cachedRead(`habits:${dateStr}`, () => fetchHabitsRemote(dateStr))
+}
+
+async function fetchHabitsRemote(dateStr: string) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return []
 
@@ -570,6 +731,16 @@ export async function fetchRecipes(filters?: {
   onlyFavorites?: boolean
   search?: string
 }) {
+  const cacheKey = `recipes:${JSON.stringify(filters ?? {})}`
+  return cachedRead(cacheKey, () => fetchRecipesRemote(filters))
+}
+
+async function fetchRecipesRemote(filters?: {
+  category?: RecipeCategory
+  difficulty?: RecipeDifficulty
+  onlyFavorites?: boolean
+  search?: string
+}) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return []
 
@@ -596,6 +767,10 @@ export async function fetchRecipes(filters?: {
 }
 
 export async function fetchRecipe(recipeId: string) {
+  return cachedRead(`recipe:${recipeId}`, () => fetchRecipeRemote(recipeId))
+}
+
+async function fetchRecipeRemote(recipeId: string) {
   const { data, error } = await supabase
     .from('recipes')
     .select('*')
@@ -688,6 +863,10 @@ export async function cookRecipe(
 }
 
 export async function fetchRecipeLogs(recipeId?: string) {
+  return cachedRead(`recipe_logs:${recipeId ?? 'all'}`, () => fetchRecipeLogsRemote(recipeId))
+}
+
+async function fetchRecipeLogsRemote(recipeId?: string) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return []
 

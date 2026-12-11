@@ -616,3 +616,75 @@ body {
   transition: top 0.15s var(--ease-out);
 }
 .skip-link:focus { top: calc(0.75rem + var(--sat)); }
+
+/* ==========================================================================
+   Cambio de tema fluido: al alternar claro/oscuro se quitan las transiciones
+   durante un instante, para no animar cientos de elementos a la vez.
+   ========================================================================== */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition-property: none !important;
+  animation-play-state: paused !important;
+}
+
+/* ==========================================================================
+   Android / WebView: el desenfoque de fondo (backdrop-filter) es muy caro en
+   pantallas táctiles y hace que la app se sienta lenta. Se usa color sólido.
+   ========================================================================== */
+@media (hover: none) and (pointer: coarse) {
+  .glass-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--surface-solid);
+  }
+  [class*='backdrop-blur'] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* ==========================================================================
+   Controles nativos de fecha y hora (input type=date / time)
+   ========================================================================== */
+input[type='date'],
+input[type='time'],
+input[type='datetime-local'] {
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--text);
+  min-height: 2.6rem;
+  line-height: 1.2;
+}
+
+input[type='date']::-webkit-datetime-edit,
+input[type='time']::-webkit-datetime-edit,
+input[type='datetime-local']::-webkit-datetime-edit {
+  padding: 0;
+  color: var(--text);
+}
+
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='time']::-webkit-calendar-picker-indicator,
+input[type='datetime-local']::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.55;
+  border-radius: 6px;
+  padding: 2px;
+  transition: opacity 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+input[type='date']:hover::-webkit-calendar-picker-indicator,
+input[type='time']:hover::-webkit-calendar-picker-indicator,
+input[type='datetime-local']:hover::-webkit-calendar-picker-indicator {
+  opacity: 1;
+  background-color: var(--accent-soft);
+}
+
+input[type='date']:focus,
+input[type='time']:focus,
+input[type='datetime-local']:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(108, 76, 224, 0.18);
+}

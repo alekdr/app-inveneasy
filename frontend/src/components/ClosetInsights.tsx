@@ -174,17 +174,17 @@ export default function ClosetInsights() {
           <IoCalendarOutline size={18} className="text-sky-500" />
           <h3 className="text-sm font-bold text-[var(--text)]">Calendario de Outfits Usados</h3>
         </div>
-        <form onSubmit={handleAddOutfit} className="flex gap-2 mb-3">
+        <form onSubmit={handleAddOutfit} className="flex flex-col gap-2 mb-3 sm:flex-row">
           <input
             type="text"
             value={newOutfit}
             onChange={(e) => setNewOutfit(e.target.value)}
             placeholder="Ej. Camisa blanca + Jean azul + Tenis..."
-            className="flex-1 rounded-2xl border border-[var(--line)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--text)] outline-none"
+            className="min-w-0 flex-1 rounded-2xl border border-[var(--line)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--text)] outline-none"
           />
           <button
             type="submit"
-            className="flex items-center gap-1 rounded-2xl bg-[var(--accent)] px-3 py-2 text-xs font-bold text-white"
+            className="flex w-full items-center justify-center gap-1 rounded-2xl bg-[var(--accent)] px-3 py-2 text-xs font-bold text-white sm:w-auto"
           >
             <IoAddOutline size={16} />
             Hoy

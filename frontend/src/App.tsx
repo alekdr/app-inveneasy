@@ -65,8 +65,8 @@ function App() {
             {/* Auth (sin layout) */}
             <Route path="/auth" element={!user ? <AuthPage /> : <Navigate to="/" />} />
 
-            {/* App principal (con layout + tab bar) */}
-            <Route element={<AppLayout />}>
+            {/* App principal (con layout + tab bar). Sin sesión no se entra. */}
+            <Route element={user ? <AppLayout /> : <Navigate to="/auth" replace />}>
               <Route path="/" element={<DashboardPage />} />
 
               {/* Flujo Armario */}

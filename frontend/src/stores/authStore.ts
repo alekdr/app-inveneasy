@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { supabase } from '../services/supabase'
+import { clearQueryCache } from '../services/offline/query-cache'
 import type { User, Session } from '@supabase/supabase-js'
 import type { UserProfile } from '../types'
 
@@ -80,6 +81,12 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   signOut: async () => {
     await supabase.auth.signOut()
+    // Borra las lecturas guardadas para que otro usuario no vea datos ajenos.
+    try {
+      await clearQueryCache()
+    } catch {
+      // ignore
+    }
     set({ user: null, session: null, profile: null })
   },
 }))

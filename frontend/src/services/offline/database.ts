@@ -7,6 +7,12 @@ import type {
   UserSessionCache,
 } from './types'
 
+export interface QueryCacheRow {
+  key: string
+  data: unknown
+  updated_at: string
+}
+
 /**
  * Base de datos local IndexedDB administrada con Dexie.js.
  * Almacena todas las entidades de InvenEasy aisladas por user_id,
@@ -36,6 +42,7 @@ export class InvenOfflineDB extends Dexie {
   sync_meta!: Table<SyncMeta, string>
   user_session_cache!: Table<UserSessionCache, string>
   conflicts!: Table<ConflictRecord, string>
+  query_cache!: Table<QueryCacheRow, string>
 
   constructor() {
     super('inveneasy_offline_db')
@@ -64,6 +71,11 @@ export class InvenOfflineDB extends Dexie {
       sync_meta: 'user_id',
       user_session_cache: 'user_id',
       conflicts: 'id, user_id, table, record_id, resolved, created_at',
+    })
+
+    // v2: cache de lecturas para que las pantallas funcionen sin conexión.
+    this.version(2).stores({
+      query_cache: 'key, updated_at',
     })
   }
 }

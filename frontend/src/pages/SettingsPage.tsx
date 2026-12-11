@@ -198,16 +198,22 @@ export default function SettingsPage() {
     setTheme(newTheme)
     localStorage.setItem('inven_theme', newTheme)
     triggerHaptic()
+
     const root = document.documentElement
-    if (newTheme === 'dark') {
-      root.classList.add('dark')
-      document.body?.classList.add('dark')
-    } else {
-      root.classList.remove('dark')
-      document.body?.classList.remove('dark')
+    // Quita transiciones un instante: cambiar de tema repinta toda la app.
+    root.classList.add('theme-switching')
+
+    const apply = () => {
+      const isDark = newTheme === 'dark'
+      root.classList.toggle('dark', isDark)
+      document.body?.classList.toggle('dark', isDark)
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', isDark ? '#131319' : '#ffffff')
+      window.setTimeout(() => root.classList.remove('theme-switching'), 200)
     }
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', newTheme === 'dark' ? '#131319' : '#ffffff')
-    toast.success(`Tema: ${newTheme === 'dark' ? 'Oscuro' : 'Claro'}`)
+
+    requestAnimationFrame(apply)
   }
 
   // ===== PERFIL =====
@@ -365,18 +371,18 @@ export default function SettingsPage() {
             <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
               Nombre para mostrar
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <input
                 type="text"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Tu nombre"
-                className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold outline-none focus:border-violet-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold outline-none focus:border-violet-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
               <button
                 type="submit"
                 disabled={savingProfile || !displayName.trim()}
-                className="rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-900"
+                className="w-full shrink-0 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-900 sm:w-auto"
               >
                 {savingProfile ? 'Guardando...' : 'Guardar'}
               </button>
@@ -535,6 +541,8 @@ export default function SettingsPage() {
               Solicitar permiso de cámara
             </button>
           )}
+        </div>
+      </div>
 
       {/* 6. ACTUALIZACIONES */}
       <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -623,8 +631,6 @@ export default function SettingsPage() {
               }}
             />
           </label>
-        </div>
-      </div>
         </div>
       </div>
 

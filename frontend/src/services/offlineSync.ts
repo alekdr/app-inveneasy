@@ -4,6 +4,7 @@ import {
   enqueueOperation,
   getOnlineStatus,
   getPendingOperations,
+  hasRecentNetworkFailure,
   initSyncEngine,
   refreshPendingCount,
   runSync,
@@ -20,7 +21,7 @@ export interface OfflineAction {
 }
 
 export function isOnline(): boolean {
-  return getOnlineStatus()
+  return getOnlineStatus() && !hasRecentNetworkFailure()
 }
 
 export async function getOfflineQueue(): Promise<OfflineAction[]> {
