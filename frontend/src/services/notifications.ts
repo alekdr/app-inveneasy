@@ -31,6 +31,10 @@ function hashToId(seed: string, max = 1_000_000): number {
 let pushInitialized = false
 
 export async function initPushNotifications(): Promise<boolean> {
+  // Push remotas solo se activan si Firebase está configurado en el proyecto
+  // Android (google-services.json) y VITE_ENABLE_PUSH=true. Sin esto,
+  // PushNotifications.register() tumba la app al abrirse.
+  if (import.meta.env.VITE_ENABLE_PUSH !== 'true') return false
   if (!Capacitor.isNativePlatform()) return false
   if (!Capacitor.isPluginAvailable('PushNotifications')) return false
   if (pushInitialized) return true

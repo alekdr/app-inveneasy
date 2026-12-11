@@ -72,6 +72,7 @@ jobs:
           VITE_API_URL: ${{ secrets.VITE_API_URL || vars.VITE_API_URL || 'http://localhost:8000' }}
           VITE_CLOUDINARY_CLOUD_NAME: ${{ secrets.VITE_CLOUDINARY_CLOUD_NAME || 'djqfvbzsd' }}
           VITE_CLOUDINARY_UPLOAD_PRESET: ${{ secrets.VITE_CLOUDINARY_UPLOAD_PRESET || vars.VITE_CLOUDINARY_UPLOAD_PRESET || 'inveneasy_unsigned' }}
+          VITE_ENABLE_PUSH: ${{ vars.VITE_ENABLE_PUSH || 'false' }}
         run: npm run build
 
       - name: ✅ Verificar archivos de salida

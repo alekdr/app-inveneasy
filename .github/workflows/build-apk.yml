@@ -27,6 +27,18 @@ jobs:
       - name: 📥 Clonar repositorio
         uses: actions/checkout@v5
 
+      - name: 🔥 Escribir google-services.json (Firebase)
+        working-directory: frontend/android/app
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+            echo "✅ google-services.json creado desde el secret GOOGLE_SERVICES_JSON."
+          else
+            echo "::warning::Falta el secret GOOGLE_SERVICES_JSON. El push remoto quedará desactivado (VITE_ENABLE_PUSH debe ser false)."
+          fi
+
       - name: ☕ Configurar JDK 21 (Temurin)
         uses: actions/setup-java@v5
         with:
@@ -53,6 +65,7 @@ jobs:
           VITE_API_URL: ${{ secrets.VITE_API_URL || vars.VITE_API_URL || 'http://localhost:8000' }}
           VITE_CLOUDINARY_CLOUD_NAME: ${{ secrets.VITE_CLOUDINARY_CLOUD_NAME || 'djqfvbzsd' }}
           VITE_CLOUDINARY_UPLOAD_PRESET: ${{ secrets.VITE_CLOUDINARY_UPLOAD_PRESET || vars.VITE_CLOUDINARY_UPLOAD_PRESET || 'inveneasy_unsigned' }}
+          VITE_ENABLE_PUSH: ${{ vars.VITE_ENABLE_PUSH || 'false' }}
         run: npm run build
 
       - name: 🔄 Sincronizar Capacitor con Android
