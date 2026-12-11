@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   IoAddSharp as Add,
   IoTrashSharp as Trash,
@@ -16,8 +17,8 @@ import {
   fetchWishlist,
   createWishlistItem,
   updateWishlistItem,
-  deleteWishlistItem,
 } from '../services/supabase'
+import { trashAndDelete } from '../services/trash'
 import { uploadImage, getUploadErrorMessage } from '../services/api'
 import { takePhoto, triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
@@ -44,6 +45,17 @@ export default function WishlistPage() {
   const [selectedBlob, setSelectedBlob] = useState<Blob | File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string>('')
   const [saving, setSaving] = useState(false)
+
+  // Atajo de búsqueda: abre el formulario al llegar con { create: true }
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const state = location.state as { create?: boolean } | null
+    if (!state?.create) return
+    setEditingItem(null)
+    setIsModalOpen(true)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.state, location.pathname, navigate])
 
   const loadData = async () => {
     setLoading(true)
@@ -191,9 +203,9 @@ export default function WishlistPage() {
     })
     if (!ok) return
     try {
-      await deleteWishlistItem(item.id)
+      await trashAndDelete('wishlist_items', item.id)
       await triggerHaptic()
-      toast.success('Eliminado de la lista')
+      toast.success('Movido a la papelera')
       setItems((prev) => prev.filter((i) => i.id !== item.id))
     } catch {
       toast.error('Error al eliminar')

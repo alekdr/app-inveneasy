@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   IoAddOutline,
   IoCheckmarkOutline,
@@ -13,6 +14,7 @@ import CustomTimePicker from '../components/CustomTimePicker'
 import CustomDatePicker from '../components/CustomDatePicker'
 import { confirmDialog } from '../stores/confirmStore'
 import { supabase } from '../services/supabase'
+import { trashAndDelete } from '../services/trash'
 import { triggerHaptic, scheduleRoutineNotification } from '../services/capacitor'
 import { toast } from 'sonner'
 import { isOnline, addToOfflineQueue } from '../services/offlineSync'
@@ -34,6 +36,16 @@ export default function RoutinesPage() {
   const [timeOfDay, setTimeOfDay] = useState('')
   const [frequency, setFrequency] = useState<'daily' | 'weekly' | 'monthly'>('daily')
   const [saving, setSaving] = useState(false)
+
+  // Atajo de búsqueda: abre el formulario al llegar con { create: true }
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const state = location.state as { create?: boolean } | null
+    if (!state?.create) return
+    setIsModalOpen(true)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.state, location.pathname, navigate])
 
   const loadRoutines = async () => {
     setLoading(true)
@@ -222,9 +234,9 @@ export default function RoutinesPage() {
     })
     if (!ok) return
     try {
-      await supabase.from('routines').delete().eq('id', id)
+      await trashAndDelete('routines', id)
       await triggerHaptic()
-      toast.success('Rutina eliminada')
+      toast.success('Rutina movida a la papelera')
       setRoutines((prev) => prev.filter((r) => r.id !== id))
     } catch {
       toast.error('Error al eliminar')

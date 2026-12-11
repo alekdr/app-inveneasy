@@ -23,13 +23,13 @@ import { SkeletonLoader } from '../components/SkeletonLoader'
 import {
   fetchRecipe,
   fetchRecipeLogs,
-  deleteRecipe,
   toggleRecipeFavorite,
   cookRecipe,
 } from '../services/supabase'
 import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
 import { toast } from 'sonner'
+import { trashAndDelete } from '../services/trash'
 import type { Recipe, RecipeLog } from '../types'
 
 export default function RecipeDetailPage() {
@@ -109,9 +109,9 @@ export default function RecipeDetailPage() {
     })
     if (!ok) return
     try {
-      await deleteRecipe(recipe.id)
+      await trashAndDelete('recipes', recipe.id)
       await triggerHaptic()
-      toast.success('Receta eliminada')
+      toast.success('Receta movida a la papelera')
       navigate('/recipes')
     } catch {
       toast.error('Error al eliminar')

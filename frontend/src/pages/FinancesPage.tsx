@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   IoAddSharp as Plus,
   IoArrowDownOutline as ArrowDownLeft,
@@ -15,6 +16,7 @@ import {
   IoRefreshSharp as RefreshIcon,
 } from 'react-icons/io5'
 import { supabase } from '../services/supabase'
+import { trashAndDelete } from '../services/trash'
 import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
 import CustomDatePicker from '../components/CustomDatePicker'
@@ -126,6 +128,17 @@ export default function FinancesPage() {
   const [isFixedModalOpen, setIsFixedModalOpen] = useState(false)
   const [fixedTitle, setFixedTitle] = useState('')
   const [fixedAmount, setFixedAmount] = useState('')
+
+  // Atajo de búsqueda: abre el formulario de gasto al llegar con { create: 'transaction' }
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const state = location.state as { create?: string } | null
+    if (!state?.create) return
+    setActiveTab('transactions')
+    setIsTransModalOpen(true)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.state, location.pathname, navigate])
   const [fixedDay, setFixedDay] = useState('1')
   const [fixedCategory, setFixedCategory] = useState('Servicios')
 
@@ -295,10 +308,9 @@ export default function FinancesPage() {
     if (!ok) return
     try {
       await triggerHaptic()
-      const { error } = await supabase.from('financial_transactions').delete().eq('id', id)
-      if (error) throw error
+      await trashAndDelete('financial_transactions', id)
       await loadData()
-      toast.success('Movimiento eliminado')
+      toast.success('Movimiento movido a la papelera')
     } catch (err: any) {
       toast.error(err.message || 'Error al eliminar movimiento')
     }
@@ -500,10 +512,9 @@ export default function FinancesPage() {
     if (!ok) return
     try {
       await triggerHaptic()
-      const { error } = await supabase.from('debts').delete().eq('id', id)
-      if (error) throw error
+      await trashAndDelete('debts', id)
       setDebts(prev => prev.filter(d => d.id !== id))
-      toast.success('Deuda eliminada')
+      toast.success('Deuda movida a la papelera')
     } catch (err: any) {
       toast.error(err.message || 'Error al eliminar')
     }

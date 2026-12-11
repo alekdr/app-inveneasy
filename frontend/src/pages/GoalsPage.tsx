@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence } from 'motion/react'
 import {
   IoAddOutline,
@@ -12,6 +13,7 @@ import { supabase } from '../services/supabase'
 import { confirmDialog } from '../stores/confirmStore'
 import { triggerHaptic } from '../services/capacitor'
 import { toast } from 'sonner'
+import { trashAndDelete } from '../services/trash'
 import CustomDatePicker from '../components/CustomDatePicker'
 import GoalCompleteCard from '../components/GoalCompleteCard'
 import type { Goal, GoalType } from '../types'
@@ -99,6 +101,18 @@ export default function GoalsPage() {
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null)
   const [form, setForm] = useState<GoalForm>(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
+
+  // Atajo de búsqueda: abre el formulario al llegar con { create: true }
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const state = location.state as { create?: boolean } | null
+    if (!state?.create) return
+    setEditingGoal(null)
+    setForm(EMPTY_FORM)
+    setIsModalOpen(true)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.state, location.pathname, navigate])
   const [celebrationGoal, setCelebrationGoal] = useState<Goal | null>(null)
   const knownCompleted = useRef<Set<string> | null>(null)
 
@@ -310,14 +324,9 @@ export default function GoalsPage() {
 
     setSaving(true)
     try {
-      const { error } = await supabase
-        .from('goals')
-        .delete()
-        .eq('id', editingGoal.id)
-        .eq('user_id', editingGoal.user_id)
-      if (error) throw error
+      await trashAndDelete('goals', editingGoal.id)
 
-      toast.success('Meta eliminada')
+      toast.success('Meta movida a la papelera')
       setIsModalOpen(false)
       setEditingGoal(null)
       await loadGoals()

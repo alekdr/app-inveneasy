@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   IoChevronBackSharp as Prev,
   IoChevronForwardSharp as Next,
@@ -12,8 +13,8 @@ import {
   fetchCalendarEvents,
   createCalendarEvent,
   updateCalendarEvent,
-  deleteCalendarEvent,
 } from '../services/supabase'
+import { trashAndDelete } from '../services/trash'
 import CustomTimePicker from '../components/CustomTimePicker'
 import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
@@ -55,6 +56,16 @@ export default function CalendarPage() {
   const [eventTime, setEventTime] = useState('')
   const [eventType, setEventType] = useState<CalendarEventType>('Recordatorio')
   const [saving, setSaving] = useState(false)
+
+  // Atajo de búsqueda: abre el formulario al llegar con { create: true }
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const state = location.state as { create?: boolean } | null
+    if (!state?.create) return
+    setIsModalOpen(true)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.state, location.pathname, navigate])
 
   // Cargar eventos del mes
   const loadMonthEvents = async () => {
@@ -173,9 +184,9 @@ export default function CalendarPage() {
     })
     if (!ok) return
     try {
-      await deleteCalendarEvent(id)
+      await trashAndDelete('calendar_events', id)
       await triggerHaptic()
-      toast.success('Evento eliminado')
+      toast.success('Evento movido a la papelera')
       setEvents((prev) => prev.filter((e) => e.id !== id))
     } catch {
       toast.error('Error al eliminar')

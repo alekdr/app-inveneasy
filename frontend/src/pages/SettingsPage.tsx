@@ -13,6 +13,8 @@ import {
   IoFolderOpenOutline,
   IoAlertCircleOutline,
   IoCameraOutline,
+  IoArchiveOutline,
+  IoTrashOutline,
 } from 'react-icons/io5'
 import { useAuthStore } from '../stores/authStore'
 import { supabase } from '../services/supabase'
@@ -21,11 +23,25 @@ import { exportToCSV } from '../services/finances'
 import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
 import { toast } from 'sonner'
-import { checkAndDownloadUpdate, getOtaSnapshot } from '../services/otakit'
+import {
+  applyStagedUpdate,
+  checkAndDownloadUpdate,
+  getOtaSnapshot,
+  subscribeOtaStatus,
+  type OtaUpdateSnapshot,
+} from '../services/otakit'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { Camera } from '@capacitor/camera'
 import { syncScheduledReminders } from '../services/notifications'
 import { Capacitor } from '@capacitor/core'
+import { exportEverythingZip } from '../services/exportAll'
+import {
+  emptyTrash,
+  getTrashDaysLeft,
+  getTrashItems,
+  restoreTrashItem,
+  type TrashItem,
+} from '../services/trash'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { LedSwitch } from '../components/LedSwitch'
 
@@ -58,6 +74,10 @@ export default function SettingsPage() {
   )
   const [savingProfile, setSavingProfile] = useState(false)
 
+  // ===== ACTUALIZACIONES: estado real de la actualización en curso =====
+  const [ota, setOta] = useState<OtaUpdateSnapshot>(() => getOtaSnapshot())
+  useEffect(() => subscribeOtaStatus(setOta), [])
+
   // ===== TEMA: solo light / dark, default light (Figma de referencia) =====
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     return (localStorage.getItem('inven_theme') as 'light' | 'dark') || 'light'
@@ -86,6 +106,11 @@ export default function SettingsPage() {
 
   // ===== PERMISOS =====
   const [cameraPermission, setCameraPermission] = useState<string>('unknown')
+
+  // ===== PAPELERA (30 días) =====
+  const [trashItems, setTrashItems] = useState<TrashItem[]>(() => getTrashItems())
+  const [restoringKey, setRestoringKey] = useState<string | null>(null)
+  const [exportingAll, setExportingAll] = useState(false)
 
   // ===== OFFLINE =====
   const [onlineStatus, setOnlineStatus] = useState(isOnline())
@@ -305,6 +330,56 @@ export default function SettingsPage() {
       toast.success('Archivo CSV descargado con éxito')
     } catch {
       toast.error('Error al exportar transacciones')
+    }
+  }
+
+  // ===== PAPELERA =====
+  const handleRestoreTrash = async (key: string) => {
+    setRestoringKey(key)
+    try {
+      await triggerHaptic()
+      await restoreTrashItem(key)
+      setTrashItems(getTrashItems())
+      toast.success('Elemento restaurado')
+    } catch (err: any) {
+      toast.error(err?.message || 'No se pudo restaurar el elemento')
+    } finally {
+      setRestoringKey(null)
+    }
+  }
+
+  const handleEmptyTrash = async () => {
+    const ok = await confirmDialog({
+      title: 'Vaciar papelera',
+      message: '¿Borrar definitivamente todo lo que está en la papelera?',
+      confirmText: 'Vaciar',
+      danger: true,
+    })
+    if (!ok) return
+    emptyTrash()
+    setTrashItems([])
+    toast.info('Papelera vaciada')
+  }
+
+  // ===== EXPORTAR TODO (ZIP) =====
+  const handleExportEverything = async () => {
+    if (!onlineStatus) {
+      toast.warning('Necesitas conexión para descargar las fotos')
+      return
+    }
+    setExportingAll(true)
+    try {
+      await triggerHaptic()
+      const { photos } = await exportEverythingZip()
+      toast.success(
+        photos > 0
+          ? `Copia completa creada con ${photos} foto${photos === 1 ? '' : 's'}`
+          : 'Copia completa creada'
+      )
+    } catch (err: any) {
+      toast.error(err?.message || 'No se pudo crear la copia completa')
+    } finally {
+      setExportingAll(false)
     }
   }
 
@@ -555,21 +630,73 @@ export default function SettingsPage() {
         </p>
         <button
           type="button"
+          disabled={ota.status === 'checking' || ota.status === 'downloading' || ota.status === 'applying' || ota.status === 'restarting'}
           onClick={async () => {
             await triggerHaptic()
             await checkAndDownloadUpdate()
             const snap = getOtaSnapshot()
             if (snap.status === 'no_update') {
               toast.success('Tu aplicación está actualizada')
+            } else if (snap.status === 'ready' && snap.stagedBundle) {
+              toast.success(`Actualización ${snap.stagedBundle.version} lista para instalar`)
             } else if (snap.status === 'download_error' || snap.status === 'apply_error') {
               toast.error(snap.errorMessage || 'No se pudo comprobar si hay actualizaciones')
             }
           }}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 py-3 text-xs font-bold text-white shadow-xs transition hover:bg-violet-700 active:scale-[0.99]"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-violet-600 py-3 text-xs font-bold text-white shadow-xs transition hover:bg-violet-700 active:scale-[0.99] disabled:opacity-70"
         >
-          <IoRefreshOutline size={16} />
-          Buscar actualizaciones
+          {ota.status === 'checking' || ota.status === 'downloading' ? (
+            <>
+              <IoRefreshOutline size={16} className="animate-spin" />
+              {ota.status === 'checking' ? 'Buscando…' : 'Descargando…'}
+            </>
+          ) : (
+            <>
+              <IoRefreshOutline size={16} />
+              Buscar actualizaciones
+            </>
+          )}
         </button>
+
+        {/* Resultado de la búsqueda: se muestra aquí mismo */}
+        {ota.status === 'ready' && ota.stagedBundle && (
+          <div className="mt-3 rounded-2xl border border-violet-200 bg-violet-50 p-3.5 dark:border-violet-500/30 dark:bg-violet-500/10">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-violet-600 dark:bg-violet-400" />
+              <p className="text-xs font-bold text-violet-900 dark:text-violet-100">
+                Actualización pendiente
+              </p>
+            </div>
+            <p className="mt-1 text-[11px] font-medium leading-relaxed text-violet-800/80 dark:text-violet-200/80">
+              La versión {ota.stagedBundle.version} ya está descargada. Reinicia la app para aplicarla.
+            </p>
+            <button
+              type="button"
+              onClick={() => void applyStagedUpdate()}
+              className="mt-2.5 w-full rounded-xl bg-violet-600 py-2.5 text-xs font-bold text-white transition hover:bg-violet-700"
+            >
+              Instalar ahora
+            </button>
+          </div>
+        )}
+
+        {ota.status === 'downloading' && ota.availableVersion && (
+          <p className="mt-3 rounded-2xl bg-slate-50 px-3 py-2.5 text-[11px] font-medium text-slate-500 dark:bg-slate-800/40 dark:text-slate-400">
+            Descargando la versión {ota.availableVersion.version}…
+          </p>
+        )}
+
+        {ota.status === 'applied' && (
+          <p className="mt-3 rounded-2xl bg-emerald-50 px-3 py-2.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+            Actualización aplicada{ota.currentVersion ? ` · versión ${ota.currentVersion}` : ''}
+          </p>
+        )}
+
+        {(ota.status === 'download_error' || ota.status === 'apply_error') && ota.errorMessage && (
+          <p className="mt-3 rounded-2xl bg-red-50 px-3 py-2.5 text-[11px] font-semibold text-red-600 dark:bg-red-500/10 dark:text-red-300">
+            {ota.errorMessage}
+          </p>
+        )}
       </div>
 
       {/* 7. COPIA DE SEGURIDAD LOCAL (JSON) */}
@@ -634,6 +761,62 @@ export default function SettingsPage() {
         </div>
       </div>
 
+      {/* 7. PAPELERA (30 días) */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <IoTrashOutline size={18} className="text-violet-600 dark:text-violet-400" />
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">Papelera</h3>
+          </div>
+          <span className="inline-flex items-center rounded-xl bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            {trashItems.length}
+          </span>
+        </div>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+          Lo que borras se guarda 30 días. Puedes recuperarlo desde aquí.
+        </p>
+
+        {trashItems.length === 0 ? (
+          <p className="rounded-2xl bg-slate-50 px-3 py-3 text-[11px] font-medium text-slate-400 dark:bg-slate-800/40">
+            La papelera está vacía.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {trashItems.map((item) => {
+              const daysLeft = getTrashDaysLeft(item)
+              return (
+                <div
+                  key={item.key}
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3.5 py-3 dark:bg-slate-800/40"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-slate-800 dark:text-white">{item.label}</p>
+                    <p className="text-[10px] font-medium text-slate-400">
+                      {item.section} · {daysLeft === 0 ? 'se borra hoy' : `${daysLeft} día${daysLeft === 1 ? '' : 's'} restante${daysLeft === 1 ? '' : 's'}`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRestoreTrash(item.key)}
+                    disabled={restoringKey === item.key}
+                    className="shrink-0 rounded-xl border border-violet-200 bg-white px-3 py-1.5 text-[10px] font-bold text-violet-700 transition hover:bg-violet-50 disabled:opacity-60 dark:border-violet-800/60 dark:bg-slate-900 dark:text-violet-300"
+                  >
+                    {restoringKey === item.key ? 'Restaurando…' : 'Restaurar'}
+                  </button>
+                </div>
+              )
+            })}
+            <button
+              type="button"
+              onClick={handleEmptyTrash}
+              className="mt-1 rounded-2xl border border-rose-200 py-2.5 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:border-rose-900/40 dark:text-rose-400 dark:hover:bg-rose-950/20"
+            >
+              Vaciar papelera
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* 6. SINCRONIZACIÓN */}
       <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between mb-4">
@@ -694,14 +877,28 @@ export default function SettingsPage() {
         <p className="text-xs text-slate-400 font-medium mb-4">
           Descarga un archivo CSV con todo tu historial financiero para tus registros personales.
         </p>
-        <button
-          type="button"
-          onClick={handleExportCSV}
-          className="inline-flex items-center gap-2 rounded-2xl border border-slate-200/90 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700"
-        >
-          <IoDownloadOutline size={15} />
-          <span>Exportar a CSV</span>
-        </button>
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200/90 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700"
+          >
+            <IoDownloadOutline size={15} />
+            <span>Exportar a CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportEverything}
+            disabled={exportingAll}
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-violet-700 disabled:opacity-60"
+          >
+            <IoArchiveOutline size={15} />
+            <span>{exportingAll ? 'Preparando ZIP…' : 'Exportar todo (ZIP)'}</span>
+          </button>
+        </div>
+        <p className="mt-2 text-[10px] font-medium text-slate-400">
+          El ZIP incluye datos, preferencias y fotos para cambiar de teléfono.
+        </p>
       </div>
 
       {/* 8. INFORMACIÓN DE LA APP */}

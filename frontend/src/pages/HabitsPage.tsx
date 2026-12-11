@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   IoFlameSharp as Flame,
   IoAddSharp as Add,
@@ -13,8 +14,8 @@ import {
   fetchHabits,
   createHabit,
   logHabitProgress,
-  deleteHabit,
 } from '../services/supabase'
+import { trashAndDelete } from '../services/trash'
 import CustomTimePicker from '../components/CustomTimePicker'
 import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
@@ -46,6 +47,16 @@ export default function HabitsPage() {
   const [targetValue, setTargetValue] = useState('1')
   const [unit, setUnit] = useState('veces')
   const [saving, setSaving] = useState(false)
+
+  // Atajo de búsqueda: abre el formulario al llegar con { create: true }
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const state = location.state as { create?: boolean } | null
+    if (!state?.create) return
+    setIsModalOpen(true)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.state, location.pathname, navigate])
 
   const loadData = async () => {
     setLoading(true)
@@ -210,9 +221,9 @@ export default function HabitsPage() {
     })
     if (!ok) return
     try {
-      await deleteHabit(habitId)
+      await trashAndDelete('habits', habitId)
       await triggerHaptic()
-      toast.success('Hábito eliminado')
+      toast.success('Hábito movido a la papelera')
       setHabits((prev) => prev.filter((h) => h.id !== habitId))
     } catch {
       toast.error('Error al eliminar')

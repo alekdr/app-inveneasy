@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   IoSearchOutline,
@@ -10,6 +10,8 @@ import {
   IoCalendarOutline,
   IoStarOutline,
   IoArrowForward,
+  IoAddOutline,
+  IoTodayOutline,
 } from 'react-icons/io5'
 import { supabase } from '../services/supabase'
 
@@ -19,6 +21,97 @@ interface SearchResult {
   subtitle?: string
   section: 'armario' | 'finanzas' | 'habitos' | 'rutinas' | 'calendario' | 'deseos'
   path: string
+}
+
+interface QuickAction {
+  id: string
+  label: string
+  hint: string
+  keywords: string[]
+  icon: ReactNode
+  path: string
+  state?: Record<string, unknown>
+}
+
+// Atajos: no solo navegar, también crear y volver al día de hoy.
+const quickActions: QuickAction[] = [
+  {
+    id: 'today',
+    label: 'Ver hoy',
+    hint: 'Tu resumen del día',
+    keywords: ['hoy', 'inicio', 'resumen', 'dashboard'],
+    icon: <IoTodayOutline size={16} />,
+    path: '/',
+  },
+  {
+    id: 'create-expense',
+    label: 'Crear gasto',
+    hint: 'Nuevo movimiento en finanzas',
+    keywords: ['crear', 'nuevo', 'gasto', 'gastos', 'finanzas', 'movimiento'],
+    icon: <IoAddOutline size={16} />,
+    path: '/finances',
+    state: { create: 'transaction' },
+  },
+  {
+    id: 'create-recipe',
+    label: 'Crear receta',
+    hint: 'Añade una receta nueva',
+    keywords: ['crear', 'nueva', 'receta', 'recetas', 'cocina'],
+    icon: <IoAddOutline size={16} />,
+    path: '/recipes/new',
+  },
+  {
+    id: 'create-habit',
+    label: 'Crear hábito',
+    hint: 'Empieza un hábito nuevo',
+    keywords: ['crear', 'nuevo', 'habito', 'hábito', 'habitos', 'hábitos'],
+    icon: <IoAddOutline size={16} />,
+    path: '/habits',
+    state: { create: true },
+  },
+  {
+    id: 'create-routine',
+    label: 'Crear rutina',
+    hint: 'Añade una rutina diaria',
+    keywords: ['crear', 'nueva', 'rutina', 'rutinas'],
+    icon: <IoAddOutline size={16} />,
+    path: '/routines',
+    state: { create: true },
+  },
+  {
+    id: 'create-event',
+    label: 'Crear evento',
+    hint: 'Agenda algo en el calendario',
+    keywords: ['crear', 'nuevo', 'evento', 'calendario', 'recordatorio'],
+    icon: <IoAddOutline size={16} />,
+    path: '/calendar',
+    state: { create: true },
+  },
+  {
+    id: 'create-goal',
+    label: 'Crear meta',
+    hint: 'Ponte un objetivo con fecha',
+    keywords: ['crear', 'nueva', 'meta', 'metas', 'objetivo'],
+    icon: <IoAddOutline size={16} />,
+    path: '/goals',
+    state: { create: true },
+  },
+  {
+    id: 'create-wish',
+    label: 'Crear deseo',
+    hint: 'Añade algo a tu lista de deseos',
+    keywords: ['crear', 'nuevo', 'deseo', 'deseos', 'wishlist'],
+    icon: <IoAddOutline size={16} />,
+    path: '/wishlist',
+    state: { create: true },
+  },
+]
+
+function normalizeText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
 }
 
 const sectionConfig = {
@@ -222,6 +315,20 @@ export default function SpotlightSearch({ isOpen, onClose }: SpotlightSearchProp
     onClose()
   }
 
+  const handleActionClick = (action: QuickAction) => {
+    navigate(action.path, action.state ? { state: action.state } : undefined)
+    onClose()
+  }
+
+  const normalizedQuery = normalizeText(query.trim())
+  const visibleActions = normalizedQuery
+    ? quickActions.filter(
+        (action) =>
+          normalizeText(action.label).includes(normalizedQuery) ||
+          action.keywords.some((word) => normalizeText(word).startsWith(normalizedQuery))
+      )
+    : quickActions
+
   if (!isOpen) return null
 
   // Group results by section
@@ -274,6 +381,32 @@ export default function SpotlightSearch({ isOpen, onClose }: SpotlightSearchProp
             </div>
           )}
 
+          {!loading && visibleActions.length > 0 && (
+            <div>
+              <div className="flex items-center gap-2 bg-[var(--surface-muted)] px-5 py-2.5">
+                <span className="text-[var(--accent)]"><IoAddOutline size={16} /></span>
+                <span className="eyebrow">Atajos</span>
+              </div>
+              {visibleActions.map((action) => (
+                <button
+                  key={action.id}
+                  type="button"
+                  onClick={() => handleActionClick(action)}
+                  className="pressable flex w-full items-center justify-between border-b border-[var(--line)] px-5 py-3 text-left hover:bg-[var(--surface-muted)]"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span className="shrink-0 text-[var(--accent)]">{action.icon}</span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-[var(--text)]">{action.label}</p>
+                      <p className="truncate text-[10px] font-medium text-[var(--text-muted)]">{action.hint}</p>
+                    </div>
+                  </div>
+                  <IoArrowForward size={14} className="ml-2 shrink-0 text-[var(--text-muted)]" />
+                </button>
+              ))}
+            </div>
+          )}
+
           {!loading && Object.entries(grouped).map(([section, items]) => {
             const config = sectionConfig[section as keyof typeof sectionConfig]
             return (
@@ -303,8 +436,8 @@ export default function SpotlightSearch({ isOpen, onClose }: SpotlightSearchProp
           })}
 
           {!loading && query.trim().length === 0 && (
-            <div className="flex flex-col items-center py-10 text-center">
-              <IoSearchOutline size={32} className="mb-2 text-[var(--text-muted)]" />
+            <div className="flex flex-col items-center px-5 py-6 text-center">
+              <IoSearchOutline size={28} className="mb-2 text-[var(--text-muted)]" />
               <p className="text-xs font-medium text-[var(--text-muted)]">Escribe para buscar en todos tus espacios</p>
             </div>
           )}
