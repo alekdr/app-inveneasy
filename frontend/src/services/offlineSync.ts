@@ -18,6 +18,7 @@ export interface OfflineAction {
   payload: Record<string, unknown>
   options?: Record<string, unknown>
   timestamp: number
+  lastError?: string | null
 }
 
 export function isOnline(): boolean {
@@ -36,6 +37,7 @@ export async function getOfflineQueue(): Promise<OfflineAction[]> {
     payload: op.payload,
     options: op.options,
     timestamp: Date.parse(op.created_at) || Date.now(),
+    lastError: op.last_error,
   }))
 }
 

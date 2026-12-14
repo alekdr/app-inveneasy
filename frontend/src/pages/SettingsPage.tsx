@@ -115,6 +115,7 @@ export default function SettingsPage() {
   // ===== OFFLINE =====
   const [onlineStatus, setOnlineStatus] = useState(isOnline())
   const [queueCount, setQueueCount] = useState(0)
+  const [queueError, setQueueError] = useState<string | null>(null)
   const [syncing, setSyncing] = useState(false)
 
   // ===== PERMISOS HANDLERS =====
@@ -279,7 +280,12 @@ export default function SettingsPage() {
       const count = await syncOfflineQueue()
       const remaining = await getOfflineQueue()
       setQueueCount(remaining.length)
-      if (count === 0) {
+      setQueueError(remaining.find((op) => op.lastError)?.lastError ?? null)
+      if (remaining.length > 0) {
+        toast.error(
+          `Quedan ${remaining.length} cambio${remaining.length === 1 ? '' : 's'} sin subir. Revisa tu conexión.`
+        )
+      } else if (count === 0) {
         toast.info('No hay cambios pendientes por sincronizar')
       }
     } catch {
@@ -851,6 +857,11 @@ export default function SettingsPage() {
             <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Cambios locales pendientes</span>
             <span className="text-xs font-bold text-slate-900 dark:text-white">{queueCount}</span>
           </div>
+          {queueCount > 0 && queueError && (
+            <p className="mt-2 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+              Último error: {queueError}
+            </p>
+          )}
         </div>
 
         <div className="mt-3 flex gap-2">

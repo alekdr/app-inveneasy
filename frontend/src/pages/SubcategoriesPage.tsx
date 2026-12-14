@@ -11,11 +11,11 @@ import {
   IoCloseCircleSharp as CloseCircle,
 } from 'react-icons/io5'
 import {
+  fetchCategories,
   fetchSubcategories,
   createSubcategory,
   updateSubcategory,
   deleteSubcategory,
-  supabase,
 } from '../services/supabase'
 import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
@@ -42,13 +42,14 @@ export default function SubcategoriesPage() {
     if (!categoryId) return
     setLoading(true)
     try {
-      const { data: cat } = await supabase
-        .from('closet_categories')
-        .select('name')
-        .eq('id', categoryId)
-        .single()
-
-      if (cat) setCategoryName(cat.name)
+      // Nombre de la sección desde la copia local: funciona sin conexión.
+      try {
+        const categories = await fetchCategories()
+        const cat = (categories ?? []).find((c: any) => c.id === categoryId)
+        if (cat?.name) setCategoryName(cat.name)
+      } catch {
+        // sin nombre: se muestra el título genérico
+      }
 
       const subs = await fetchSubcategories(categoryId)
       setSubcategories(subs || [])

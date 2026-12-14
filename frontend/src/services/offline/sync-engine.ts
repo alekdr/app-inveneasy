@@ -144,7 +144,10 @@ async function pushOperationDirectSupabase(op: SyncOperation): Promise<'synced' 
   }
 }
 
-async function pushBatchViaApi(userId: string, ops: SyncOperation[]): Promise<boolean> {
+async function pushBatchViaApi(
+  userId: string,
+  ops: SyncOperation[]
+): Promise<SyncOperation[] | null> {
   try {
     const response = await api.post('/sync/push', {
       operations: ops.map((op) => ({
@@ -165,6 +168,9 @@ async function pushBatchViaApi(userId: string, ops: SyncOperation[]): Promise<bo
       error?: string
     }> = response.data?.results ?? []
 
+    if (results.length === 0) return ops
+    const needsFallback: SyncOperation[] = []
+
     for (const res of results) {
       const op = ops.find((o) => o.id === res.operation_id)
       if (!op) continue
@@ -183,11 +189,14 @@ async function pushBatchViaApi(userId: string, ops: SyncOperation[]): Promise<bo
         }
       } else {
         await updateOperationStatus(op.id, 'failed', res.error ?? 'Error del servidor')
+        needsFallback.push(op)
       }
     }
-    return true
+
+    // Las operaciones que la API no procesó se reintentan por Supabase directo.
+    return needsFallback
   } catch {
-    return false
+    return null
   }
 }
 
@@ -262,21 +271,23 @@ export async function runSync(options?: { silent?: boolean }): Promise<number> {
         await updateOperationStatus(op.id, 'syncing')
       }
 
-      const apiSucceeded = await pushBatchViaApi(uid, pending)
-      if (apiSucceeded) {
+      const unresolved = await pushBatchViaApi(uid, pending)
+      if (unresolved !== null) {
         const remaining = await getPendingCount(uid)
         syncedCount = Math.max(0, pending.length - remaining)
-      } else {
-        for (const op of pending) {
-          if (!getOnlineStatus()) {
-            await updateOperationStatus(op.id, 'pending')
-            break
-          }
-          const result = await pushOperationDirectSupabase(op)
-          if (result === 'synced') {
-            await markOperationSynced(op.id)
-            syncedCount++
-          }
+      }
+
+      // Fallback: cualquier operación que la API no resolvió se reintenta directo.
+      const retryOps = unresolved === null ? pending : unresolved
+      for (const op of retryOps) {
+        if (!getOnlineStatus()) {
+          await updateOperationStatus(op.id, 'pending')
+          break
+        }
+        const result = await pushOperationDirectSupabase(op)
+        if (result === 'synced') {
+          await markOperationSynced(op.id)
+          syncedCount++
         }
       }
     }
@@ -295,6 +306,14 @@ export async function runSync(options?: { silent?: boolean }): Promise<number> {
 
     if (syncedCount > 0 && !options?.silent) {
       toast.success(`Sincronización completa: ${syncedCount} cambio${syncedCount === 1 ? '' : 's'} guardado${syncedCount === 1 ? '' : 's'}`)
+    }
+
+    const stillPending = await getPendingCount(uid)
+    if (stillPending > 0 && !options?.silent) {
+      lastStatus = 'error'
+      toast.error(
+        `No se pudieron subir ${stillPending} cambio${stillPending === 1 ? '' : 's'}. Se reintentarán al reconectar.`
+      )
     }
   } catch (err) {
     lastError = err instanceof Error ? err.message : 'Error al sincronizar'

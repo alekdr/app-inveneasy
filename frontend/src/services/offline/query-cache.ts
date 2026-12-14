@@ -23,18 +23,36 @@ export function markNetworkSuccess(): void {
   networkFailedAt = null
 }
 
-function looksLikeNetworkError(err: unknown): boolean {
-  const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase()
+const NETWORK_HINTS = [
+  'failed to fetch',
+  'fetch failed',
+  'networkerror',
+  'network error',
+  'load failed',
+  'timeout',
+  'timed out',
+  'offline',
+  'err_internet',
+  'err_name_not_resolved',
+  'err_connection',
+]
+
+function messageOf(err: unknown): string {
+  if (!err) return ''
+  if (typeof err === 'string') return err
+  if (err instanceof Error) return err.message
+  // Los errores de Supabase llegan como objeto plano { message, details, hint }.
+  const anyErr = err as { message?: unknown; details?: unknown; hint?: unknown }
+  return [anyErr.message, anyErr.details, anyErr.hint]
+    .filter((part) => typeof part === 'string')
+    .join(' ')
+}
+
+export function isNetworkError(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
+  const msg = messageOf(err).toLowerCase()
   if (!msg) return false
-  return (
-    msg.includes('failed to fetch') ||
-    msg.includes('networkerror') ||
-    msg.includes('network error') ||
-    msg.includes('load failed') ||
-    msg.includes('timeout') ||
-    msg.includes('offline') ||
-    msg.includes('err_')
-  )
+  return NETWORK_HINTS.some((hint) => msg.includes(hint))
 }
 
 /** Separa la caché por cuenta: dos usuarios en el mismo teléfono no se mezclan. */
@@ -83,7 +101,7 @@ export async function cachedRead<T>(key: string, fetcher: () => Promise<T>): Pro
     await writeCache(key, data)
     return data
   } catch (err) {
-    if (looksLikeNetworkError(err) || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+    if (isNetworkError(err)) {
       markNetworkFailure()
     }
     const cached = await readCache<T>(key)

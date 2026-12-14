@@ -15,6 +15,7 @@ import { triggerHaptic } from '../services/capacitor'
 import { toast } from 'sonner'
 import { trashAndDelete } from '../services/trash'
 import { cachedRead } from '../services/offline/query-cache'
+import { writeOnlineOrQueue } from '../services/offline/write'
 import CustomDatePicker from '../components/CustomDatePicker'
 import GoalCompleteCard from '../components/GoalCompleteCard'
 import type { Goal, GoalType } from '../types'
@@ -286,20 +287,54 @@ export default function GoalsPage() {
         updated_at: new Date().toISOString(),
       }
 
+      const cacheKey = `goals:${user.id}`
+
       if (editingGoal) {
-        const { error } = await supabase
-          .from('goals')
-          .update(payload)
-          .eq('id', editingGoal.id)
-          .eq('user_id', user.id)
-        if (error) throw error
+        const goalId = editingGoal.id
+        await writeOnlineOrQueue<unknown>({
+          userId: user.id,
+          table: 'goals',
+          action: 'update',
+          recordId: goalId,
+          payload,
+          cacheKey,
+          updateCache: (cached) =>
+            Array.isArray(cached)
+              ? cached.map((g: any) => (g.id === goalId ? { ...g, ...payload } : g))
+              : cached,
+          fallback: () => ({ ...editingGoal, ...payload }),
+          online: async () => {
+            const { error } = await supabase
+              .from('goals')
+              .update(payload)
+              .eq('id', goalId)
+              .eq('user_id', user.id)
+            if (error) throw error
+            return true
+          },
+        })
         toast.success('Meta actualizada')
       } else {
-        const { error } = await supabase.from('goals').insert({
-          ...payload,
-          user_id: user.id,
+        await writeOnlineOrQueue<unknown>({
+          userId: user.id,
+          table: 'goals',
+          action: 'insert',
+          payload: { ...payload, user_id: user.id },
+          cacheKey,
+          updateCache: (cached, id) =>
+            Array.isArray(cached)
+              ? [{ ...payload, id, user_id: user.id }, ...cached]
+              : cached,
+          fallback: (id) => ({ ...payload, id, user_id: user.id }) as Goal,
+          online: async () => {
+            const { error } = await supabase.from('goals').insert({
+              ...payload,
+              user_id: user.id,
+            })
+            if (error) throw error
+            return true
+          },
         })
-        if (error) throw error
         toast.success('Meta creada')
       }
 

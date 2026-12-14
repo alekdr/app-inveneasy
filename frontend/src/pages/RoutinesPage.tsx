@@ -19,6 +19,7 @@ import { triggerHaptic, scheduleRoutineNotification } from '../services/capacito
 import { toast } from 'sonner'
 import { isOnline, addToOfflineQueue } from '../services/offlineSync'
 import { cachedRead } from '../services/offline/query-cache'
+import { writeOnlineOrQueue } from '../services/offline/write'
 import type { Routine, RoutineLog, RoutineWithStatus } from '../types'
 import { SkeletonLoader } from '../components/SkeletonLoader'
 
@@ -196,16 +197,50 @@ export default function RoutinesPage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) throw new Error('Inicia sesión para crear rutinas')
 
-      const { error } = await supabase
-        .from('routines')
-        .insert({
-          user_id: user.id,
-          title: title.trim(),
-          time_of_day: timeOfDay || null,
-          frequency,
-        })
+      const payload = {
+        user_id: user.id,
+        title: title.trim(),
+        time_of_day: timeOfDay || null,
+        frequency,
+        is_active: true,
+        created_at: new Date().toISOString(),
+      }
+      const cacheKey = `routines:${user.id}:${selectedDate}`
+      const withStatus = (id: string) => ({
+        ...payload,
+        id,
+        status: 'pending' as const,
+      })
 
-      if (error) throw error
+      await writeOnlineOrQueue({
+        userId: user.id,
+        table: 'routines',
+        action: 'insert',
+        payload,
+        cacheKey,
+        updateCache: (cached, id) => {
+          if (!cached || typeof cached !== 'object') return cached
+          const snapshot = cached as {
+            userRoutines?: RoutineWithStatus[]
+            logs?: RoutineLog[]
+            allLogs?: RoutineLog[]
+          }
+          return {
+            ...snapshot,
+            userRoutines: [...(snapshot.userRoutines ?? []), withStatus(id)],
+          }
+        },
+        fallback: (id) => withStatus(id),
+        online: async () => {
+          const { data, error } = await supabase
+            .from('routines')
+            .insert(payload)
+            .select()
+            .single()
+          if (error) throw error
+          return data as Routine
+        },
+      })
 
       // Programar recordatorio local si tiene hora
       if (timeOfDay && timeOfDay.includes(':')) {

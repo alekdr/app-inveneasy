@@ -59,15 +59,22 @@ describe('currency service', () => {
       expect(getSavedCurrency()).toBe('USD')
     })
 
-    it('ignora valores inválidos', () => {
+    it('acepta monedas soportadas distintas de COP', () => {
       localStorage.setItem('inven_selected_currency', 'GBP')
+      expect(getSavedCurrency()).toBe('GBP')
+    })
+
+    it('ignora valores inválidos', () => {
+      localStorage.setItem('inven_selected_currency', 'XXX')
       expect(getSavedCurrency()).toBe('COP')
     })
   })
 
   describe('SUPPORTED_CURRENCIES', () => {
-    it('incluye las 3 monedas esperadas', () => {
-      expect(Object.keys(SUPPORTED_CURRENCIES)).toEqual(['COP', 'USD', 'EUR'])
+    it('incluye COP, USD y EUR entre las monedas disponibles', () => {
+      const codes = Object.keys(SUPPORTED_CURRENCIES)
+      expect(codes).toEqual(expect.arrayContaining(['COP', 'USD', 'EUR']))
+      expect(codes.length).toBeGreaterThanOrEqual(3)
     })
   })
 

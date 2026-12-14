@@ -8,9 +8,11 @@ import { initPushNotifications, syncScheduledReminders } from './services/notifi
 import { flushPendingDeletes } from './services/api'
 import { setSyncUser } from './services/offline'
 import { ensureDefaultCloset } from './services/defaultCloset'
+import { warmOfflineCache } from './services/offline/warm-cache'
 
 // Layout
 import AppLayout from './components/AppLayout'
+import BackButtonHandler from './components/BackButtonHandler'
 import LaunchSplash from './components/LaunchSplash'
 import UpdateBanner from './components/UpdateBanner'
 
@@ -59,6 +61,8 @@ function App() {
       } catch (err) {
         console.warn('No se pudieron crear las categorías por defecto:', err)
       }
+      // Copia local de todas las secciones para poder usarlas sin conexión.
+      await warmOfflineCache()
     }
     run()
   }, [user])
@@ -68,6 +72,7 @@ function App() {
       <LaunchSplash ready={initialized} />
       {initialized && (
         <BrowserRouter>
+          <BackButtonHandler />
           <UpdateBanner />
           <Routes>
             {/* Auth (sin layout) */}

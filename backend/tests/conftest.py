@@ -9,6 +9,7 @@ from typing import Any, Optional
 
 import pytest
 
+from app.core.auth import get_authenticated_user_id
 from app.main import app
 from fastapi.testclient import TestClient
 
@@ -183,4 +184,9 @@ def client(fake_supabase: FakeSupabase, monkeypatch: pytest.MonkeyPatch) -> Test
             f"app.api.{module}.get_client", lambda: fake_supabase, raising=True
         )
 
-    return TestClient(app)
+    # Los tests no verifican el token de Supabase: simulan un usuario fijo.
+    app.dependency_overrides[get_authenticated_user_id] = lambda: "u1"
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.pop(get_authenticated_user_id, None)
