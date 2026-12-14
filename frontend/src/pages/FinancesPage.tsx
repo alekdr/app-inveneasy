@@ -17,6 +17,8 @@ import {
 } from 'react-icons/io5'
 import { supabase } from '../services/supabase'
 import { trashAndDelete } from '../services/trash'
+import { cachedRead, readCache, writeCache } from '../services/offline/query-cache'
+import { isOnline, addToOfflineQueue } from '../services/offlineSync'
 import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
 import CustomDatePicker from '../components/CustomDatePicker'
@@ -149,21 +151,32 @@ export default function FinancesPage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
 
-      const [{ data: trans }, { data: shops }, { data: savs }, { data: dbs }, bds, fxs] = await Promise.all([
-        supabase.from('financial_transactions').select('*').eq('user_id', user.id).order('transaction_date', { ascending: false }),
-        supabase.from('shopping_items').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
-        supabase.from('savings').select('*').eq('user_id', user.id).order('saving_date', { ascending: false }),
-        supabase.from('debts').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
-        fetchCategoryBudgets(),
-        fetchFixedExpenses(),
-      ])
+      const snapshot = await cachedRead(`finances:${user.id}`, async () => {
+        const [{ data: trans }, { data: shops }, { data: savs }, { data: dbs }, bds, fxs] = await Promise.all([
+          supabase.from('financial_transactions').select('*').eq('user_id', user.id).order('transaction_date', { ascending: false }),
+          supabase.from('shopping_items').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+          supabase.from('savings').select('*').eq('user_id', user.id).order('saving_date', { ascending: false }),
+          supabase.from('debts').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+          fetchCategoryBudgets(),
+          fetchFixedExpenses(),
+        ])
 
-      setTransactions(trans || [])
-      setShoppingItems(shops || [])
-      setSavings(savs || [])
-      setDebts((dbs || []) as Debt[])
-      setBudgets(bds || [])
-      setFixedExpenses(fxs || [])
+        return {
+          transactions: trans || [],
+          shopping: shops || [],
+          savings: savs || [],
+          debts: (dbs || []) as Debt[],
+          budgets: bds || [],
+          fixed: fxs || [],
+        }
+      })
+
+      setTransactions(snapshot.transactions)
+      setShoppingItems(snapshot.shopping)
+      setSavings(snapshot.savings)
+      setDebts(snapshot.debts)
+      setBudgets(snapshot.budgets)
+      setFixedExpenses(snapshot.fixed)
     } catch (err) {
       console.error('Error cargando finanzas:', err)
     } finally {
@@ -268,15 +281,37 @@ export default function FinancesPage() {
           .eq('id', editingTransactionId)
         if (error) throw error
       } else {
-        const { error } = await supabase.from('financial_transactions').insert({
+        const payload = {
+          id: crypto.randomUUID(),
           user_id: user.id,
           type: transType,
           amount: rawValue,
           category: transCategory,
           description: transDesc || null,
           transaction_date: transDate,
-        })
-        if (error) throw error
+        }
+
+        if (!isOnline()) {
+          // Sin conexión: se guarda en la cola y se muestra al instante.
+          await addToOfflineQueue({
+            table: 'financial_transactions',
+            action: 'insert',
+            payload,
+          })
+          const cached = await readCache<{ transactions: FinancialTransaction[] }>(
+            `finances:${user.id}`
+          )
+          if (cached) {
+            await writeCache(`finances:${user.id}`, {
+              ...cached,
+              transactions: [payload, ...cached.transactions],
+            })
+          }
+          toast.info('Sin conexión: el movimiento se sincronizará al volver internet')
+        } else {
+          const { error } = await supabase.from('financial_transactions').insert(payload)
+          if (error) throw error
+        }
       }
       setIsTransModalOpen(false)
       setEditingTransactionId(null)
@@ -1103,19 +1138,19 @@ export default function FinancesPage() {
                 <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
                   Monto a convertir
                 </label>
-                <div className="flex gap-2">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
                   <input
                     type="text"
                     inputMode="numeric"
                     value={convAmount}
                     onChange={e => setConvAmount(e.target.value)}
                     placeholder="Monto..."
-                    className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base font-bold outline-none focus:border-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="w-full min-w-0 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 text-base font-bold outline-none focus:border-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                   <select
                     value={fromCurrency}
                     onChange={(e: any) => setFromCurrency(e.target.value)}
-                    className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 text-xs font-bold outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="w-[96px] shrink-0 rounded-2xl border border-slate-200 bg-slate-50 px-2 py-3 text-xs font-bold outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   >
                     {(Object.keys(SUPPORTED_CURRENCIES) as CurrencyCode[]).map(c => (
                       <option key={c} value={c}>
@@ -1146,14 +1181,14 @@ export default function FinancesPage() {
                 <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
                   Resultado
                 </label>
-                <div className="flex gap-2">
-                  <div className="flex-1 flex items-center rounded-2xl border border-slate-200 bg-slate-100/70 px-4 py-3 text-base font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800/60 dark:text-white">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                  <div className="flex min-w-0 items-center truncate rounded-2xl border border-slate-200 bg-slate-100/70 px-3 py-3 text-sm font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800/60 dark:text-white">
                     {formatCurrency(convertedResult, toCurrency)}
                   </div>
                   <select
                     value={toCurrency}
                     onChange={(e: any) => setToCurrency(e.target.value)}
-                    className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 text-xs font-bold outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="w-[96px] shrink-0 rounded-2xl border border-slate-200 bg-slate-50 px-2 py-3 text-xs font-bold outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   >
                     {(Object.keys(SUPPORTED_CURRENCIES) as CurrencyCode[]).map(c => (
                       <option key={c} value={c}>

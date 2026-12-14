@@ -129,7 +129,7 @@ export default function WishlistPage() {
               ? selectedBlob
               : new File([selectedBlob], 'wishlist.jpg', { type: 'image/jpeg' })
 
-          const uploadRes = await uploadImage(fileToUpload)
+          const uploadRes = await uploadImage(fileToUpload, 'deseos')
           finalImageUrl = uploadRes.image_url
           finalPublicId = uploadRes.public_id
         } catch (err) {

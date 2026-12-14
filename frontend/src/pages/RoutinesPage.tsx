@@ -18,6 +18,7 @@ import { trashAndDelete } from '../services/trash'
 import { triggerHaptic, scheduleRoutineNotification } from '../services/capacitor'
 import { toast } from 'sonner'
 import { isOnline, addToOfflineQueue } from '../services/offlineSync'
+import { cachedRead } from '../services/offline/query-cache'
 import type { Routine, RoutineLog, RoutineWithStatus } from '../types'
 import { SkeletonLoader } from '../components/SkeletonLoader'
 
@@ -53,22 +54,38 @@ export default function RoutinesPage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
 
-      const { data: userRoutines, error: rError } = await supabase
-        .from('routines')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('is_active', true)
-        .order('created_at', { ascending: true })
+      const { userRoutines, logs, allLogs } = await cachedRead(
+        `routines:${user.id}:${selectedDate}`,
+        async () => {
+          const [routinesRes, logsRes, historyRes] = await Promise.all([
+            supabase
+              .from('routines')
+              .select('*')
+              .eq('user_id', user.id)
+              .eq('is_active', true)
+              .order('created_at', { ascending: true }),
+            supabase
+              .from('routine_logs')
+              .select('*')
+              .eq('user_id', user.id)
+              .eq('log_date', selectedDate),
+            supabase
+              .from('routine_logs')
+              .select('log_date, status')
+              .eq('user_id', user.id)
+              .eq('status', 'completed'),
+          ])
 
-      if (rError) throw rError
+          if (routinesRes.error) throw routinesRes.error
+          if (logsRes.error) throw logsRes.error
 
-      const { data: logs, error: lError } = await supabase
-        .from('routine_logs')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('log_date', selectedDate)
-
-      if (lError) throw lError
+          return {
+            userRoutines: routinesRes.data || [],
+            logs: logsRes.data || [],
+            allLogs: historyRes.data || [],
+          }
+        }
+      )
 
       const mapped: RoutineWithStatus[] = (userRoutines || []).map((r: Routine) => {
         const foundLog = (logs || []).find((l: RoutineLog) => l.routine_id === r.id)
@@ -80,13 +97,6 @@ export default function RoutinesPage() {
       })
 
       setRoutines(mapped)
-
-      // Cargar logs históricos para racha de consistencia
-      const { data: allLogs } = await supabase
-        .from('routine_logs')
-        .select('log_date, status')
-        .eq('user_id', user.id)
-        .eq('status', 'completed')
 
       if (allLogs) {
         setTotalCompletedLogs(allLogs.length)

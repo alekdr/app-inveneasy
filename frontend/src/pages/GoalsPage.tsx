@@ -14,6 +14,7 @@ import { confirmDialog } from '../stores/confirmStore'
 import { triggerHaptic } from '../services/capacitor'
 import { toast } from 'sonner'
 import { trashAndDelete } from '../services/trash'
+import { cachedRead } from '../services/offline/query-cache'
 import CustomDatePicker from '../components/CustomDatePicker'
 import GoalCompleteCard from '../components/GoalCompleteCard'
 import type { Goal, GoalType } from '../types'
@@ -128,15 +129,18 @@ export default function GoalsPage() {
         return
       }
 
-      const { data, error } = await supabase
-        .from('goals')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('is_completed', { ascending: true })
-        .order('target_date', { ascending: true })
+      const data = await cachedRead(`goals:${user.id}`, async () => {
+        const { data: rows, error } = await supabase
+          .from('goals')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('is_completed', { ascending: true })
+          .order('target_date', { ascending: true })
 
-      if (error) throw error
-      setGoals((data ?? []) as Goal[])
+        if (error) throw error
+        return (rows ?? []) as Goal[]
+      })
+      setGoals(data)
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Error al cargar las metas'

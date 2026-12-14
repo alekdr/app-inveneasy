@@ -1,9 +1,10 @@
 """
 Endpoints para manejo de imágenes con Cloudinary
 """
-from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
 from app.core.auth import get_authenticated_user_id
 from app.core.config import get_settings
+import re
 import traceback
 
 router = APIRouter(prefix="/api", tags=["images"])
@@ -12,6 +13,7 @@ router = APIRouter(prefix="/api", tags=["images"])
 @router.post("/upload-image")
 async def upload_image(
     file: UploadFile = File(...),
+    section: str = Form("general"),
     user_id: str = Depends(get_authenticated_user_id),
 ):
     """
@@ -40,9 +42,16 @@ async def upload_image(
             api_secret=settings.cloudinary_api_secret,
         )
 
+        def _segment(value: str, fallback: str) -> str:
+            """Nombre seguro para una carpeta de Cloudinary."""
+            clean = re.sub(r"[^a-zA-Z0-9_-]+", "-", value or "").strip("-").lower()
+            return (clean or fallback)[:40]
+
+        folder = f"inveneasy/{_segment(user_id, 'anonimo')}/{_segment(section, 'general')}"
+
         result = cloudinary.uploader.upload(
             contents,
-            folder="inveneasy",
+            folder=folder,
             resource_type="auto",
         )
 

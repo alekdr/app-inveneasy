@@ -20,6 +20,7 @@ import {
   supabase,
 } from '../services/supabase'
 import { triggerHaptic } from '../services/capacitor'
+import { ensureDefaultCloset } from '../services/defaultCloset'
 import { confirmDialog } from '../stores/confirmStore'
 import { toast } from 'sonner'
 import ClosetInsights from '../components/ClosetInsights'
@@ -60,7 +61,12 @@ export default function ClosetPage() {
   const loadData = async () => {
     setLoading(true)
     try {
-      const data = await fetchCategories()
+      let data = await fetchCategories()
+      // Usuario nuevo: crea Ropa, Aseo, Calzado y Accesorios con sus subcategorías.
+      if (!data || data.length === 0) {
+        await ensureDefaultCloset()
+        data = await fetchCategories()
+      }
       setCategories(data || [])
     } catch {
       toast.error('Error al cargar categorías')

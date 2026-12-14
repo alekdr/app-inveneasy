@@ -160,7 +160,7 @@ export default function RecipeFormPage() {
             selectedBlob instanceof File
               ? selectedBlob
               : new File([selectedBlob], 'recipe.jpg', { type: 'image/jpeg' })
-          const uploadRes = await uploadImage(fileToUpload)
+          const uploadRes = await uploadImage(fileToUpload, 'recetas')
           finalImageUrl = uploadRes.image_url
           finalPublicId = uploadRes.public_id
         } catch (err) {

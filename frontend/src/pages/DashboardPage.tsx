@@ -23,6 +23,7 @@ import { formatCurrency, getSavedCurrency } from '../services/currency'
 import WeeklyWrapCard from '../components/WeeklyWrapCard'
 import { SkeletonLoader } from '../components/SkeletonLoader'
 import { useAuthStore } from '../stores/authStore'
+import { cachedRead } from '../services/offline/query-cache'
 import type { HabitWithProgress, FinancialTransaction } from '../types'
 
 const spaces = [
@@ -105,10 +106,13 @@ export default function DashboardPage() {
         const hbData = await fetchHabits(todayStr)
         if (active) setHabits(hbData || [])
 
-        const { data: trans } = await supabase
-          .from('financial_transactions')
-          .select('*')
-          .eq('user_id', user.id)
+        const trans = await cachedRead(`dashboard:transactions:${user.id}`, async () => {
+          const { data } = await supabase
+            .from('financial_transactions')
+            .select('*')
+            .eq('user_id', user.id)
+          return data || []
+        })
 
         if (trans && active) {
           const typed = trans as FinancialTransaction[]

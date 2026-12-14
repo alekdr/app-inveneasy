@@ -5,6 +5,7 @@ import {
   type LatestVersion,
   type UpdateFailedEvent,
 } from '@otakit/capacitor-updater'
+import { notifyUpdateReady } from './notifications'
 
 export type OtaUpdateStatus =
   | 'idle'
@@ -97,6 +98,7 @@ export async function checkAndDownloadUpdate(): Promise<void> {
         stagedBundle: currentState.staged,
         availableVersion: checkRes.latest,
       })
+      void notifyUpdateReady(checkRes.latest.version)
       return
     }
 
@@ -114,6 +116,7 @@ export async function checkAndDownloadUpdate(): Promise<void> {
         stagedBundle: dlRes.bundle,
         dismissedForSession: false,
       })
+      void notifyUpdateReady(dlRes.bundle.version)
     } else {
       setState({ status: 'no_update' })
     }
@@ -173,6 +176,7 @@ export async function initOtaKit(): Promise<void> {
         stagedBundle: bundle,
         dismissedForSession: false,
       })
+      void notifyUpdateReady(bundle.version)
     })
 
     await OtaKit.addListener('updateApplied', ({ bundle }) => {

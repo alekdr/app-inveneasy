@@ -14,10 +14,10 @@ import {
   fetchItems,
   createItem,
   updateItem,
-  deleteItem,
   supabase,
 } from '../services/supabase'
 import { uploadImage, getUploadErrorMessage } from '../services/api'
+import { trashAndDelete } from '../services/trash'
 import { takePhoto, triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
 import { toast } from 'sonner'
@@ -44,12 +44,17 @@ export default function ItemsPage() {
     if (!subId) return
     setLoading(true)
     try {
-      const { data: sub } = await supabase
-        .from('closet_subcategories')
-        .select('name')
-        .eq('id', subId)
-        .single()
-      if (sub) setSubName(sub.name)
+      // El nombre es solo el título: sin conexión no debe impedir ver los elementos.
+      try {
+        const { data: sub } = await supabase
+          .from('closet_subcategories')
+          .select('name')
+          .eq('id', subId)
+          .single()
+        if (sub) setSubName(sub.name)
+      } catch {
+        // se mantiene el título anterior
+      }
 
       const fetched = await fetchItems(subId)
       setItems(fetched || [])
@@ -112,7 +117,7 @@ export default function ItemsPage() {
               ? selectedBlob
               : new File([selectedBlob], 'capture.jpg', { type: 'image/jpeg' })
 
-          const uploadRes = await uploadImage(fileToUpload)
+          const uploadRes = await uploadImage(fileToUpload, 'armario')
           finalImageUrl = uploadRes.image_url
           finalPublicId = uploadRes.public_id
         } catch (err) {
@@ -151,9 +156,9 @@ export default function ItemsPage() {
     })
     if (!ok) return
     try {
-      await deleteItem(itemId)
+      await trashAndDelete('closet_items', itemId)
       await triggerHaptic()
-      toast.success('Elemento eliminado')
+      toast.success('Elemento movido a la papelera')
       setItems(items.filter((i) => i.id !== itemId))
     } catch {
       toast.error('Error al eliminar')

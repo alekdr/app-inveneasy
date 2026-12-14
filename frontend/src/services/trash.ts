@@ -10,6 +10,7 @@ export type TrashTable =
   | 'wishlist_items'
   | 'recipes'
   | 'calendar_events'
+  | 'closet_items'
 
 export interface TrashItem {
   key: string
@@ -33,6 +34,7 @@ const SECTION_LABEL: Record<TrashTable, string> = {
   wishlist_items: 'Deseos',
   recipes: 'Recetas',
   calendar_events: 'Calendario',
+  closet_items: 'Armario',
 }
 
 function readAll(): TrashItem[] {

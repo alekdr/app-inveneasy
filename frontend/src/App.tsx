@@ -7,6 +7,7 @@ import { initOtaKit } from './services/otakit'
 import { initPushNotifications, syncScheduledReminders } from './services/notifications'
 import { flushPendingDeletes } from './services/api'
 import { setSyncUser } from './services/offline'
+import { ensureDefaultCloset } from './services/defaultCloset'
 
 // Layout
 import AppLayout from './components/AppLayout'
@@ -29,6 +30,7 @@ import RecipesPage from './pages/RecipesPage'
 import RecipeDetailPage from './pages/RecipeDetailPage'
 import RecipeFormPage from './pages/RecipeFormPage'
 import SettingsPage from './pages/SettingsPage'
+import TrashPage from './pages/TrashPage'
 
 function App() {
   const initialize = useAuthStore((s) => s.initialize)
@@ -51,6 +53,12 @@ function App() {
       await initPushNotifications()
       await syncScheduledReminders()
       await flushPendingDeletes()
+      // Cada cuenta recibe sus categorías por defecto la primera vez.
+      try {
+        await ensureDefaultCloset()
+      } catch (err) {
+        console.warn('No se pudieron crear las categorías por defecto:', err)
+      }
     }
     run()
   }, [user])
@@ -98,6 +106,7 @@ function App() {
 
               {/* Configuración */}
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/trash" element={<TrashPage />} />
             </Route>
           </Routes>
         </BrowserRouter>

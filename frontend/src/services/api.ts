@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { supabase } from './supabase'
+import { getCachedUserId } from './offline/user-scope'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
@@ -24,11 +25,35 @@ api.interceptors.request.use(async (config) => {
   return config
 })
 
+/** Limpia un nombre para usarlo como carpeta de Cloudinary. */
+function folderSegment(value: string, fallback: string): string {
+  const clean = value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+  return clean || fallback
+}
+
+/**
+ * Carpeta ordenada por usuario y por sección:
+ * inveneasy/<usuario>/<armario|deseos|recetas>/
+ */
+function cloudinaryFolder(section: string): string {
+  const userId = folderSegment(getCachedUserId() || 'anonimo', 'anonimo')
+  return `inveneasy/${userId}/${folderSegment(section, 'general')}`
+}
+
 /**
  * Sube la imagen directo a Cloudinary con un preset sin firma.
  * El preset define el permiso en Cloudinary, así la app no guarda secretos.
  */
-async function uploadToCloudinaryUnsigned(file: File | Blob): Promise<{
+async function uploadToCloudinaryUnsigned(
+  file: File | Blob,
+  section: string
+): Promise<{
   image_url: string
   public_id: string
 }> {
@@ -39,7 +64,7 @@ async function uploadToCloudinaryUnsigned(file: File | Blob): Promise<{
   const formData = new FormData()
   formData.append('file', file)
   formData.append('upload_preset', UPLOAD_PRESET)
-  formData.append('folder', 'inveneasy')
+  formData.append('folder', cloudinaryFolder(section))
 
   const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
     method: 'POST',
@@ -62,12 +87,13 @@ async function uploadToCloudinaryUnsigned(file: File | Blob): Promise<{
  * Sube una imagen a través del backend. El secreto de Cloudinary vive
  * solo en el servidor.
  */
-async function uploadViaBackend(file: File | Blob): Promise<{
+async function uploadViaBackend(file: File | Blob, section: string): Promise<{
   image_url: string
   public_id: string
 }> {
   const formData = new FormData()
   formData.append('file', file)
+  formData.append('section', section)
 
   const response = await api.post('/api/upload-image', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
@@ -80,19 +106,22 @@ async function uploadViaBackend(file: File | Blob): Promise<{
  * Sube una imagen: primero intenta Cloudinary sin firma (funciona en el
  * teléfono sin la PC) y, si falla, usa el backend.
  */
-export async function uploadImage(file: File | Blob): Promise<{
+export async function uploadImage(
+  file: File | Blob,
+  section = 'general'
+): Promise<{
   image_url: string
   public_id: string
 }> {
   if (CLOUD_NAME && UPLOAD_PRESET) {
     try {
-      return await uploadToCloudinaryUnsigned(file)
+      return await uploadToCloudinaryUnsigned(file, section)
     } catch (err) {
       console.warn('Subida directa a Cloudinary falló, intentando vía backend...', err)
     }
   }
 
-  return uploadViaBackend(file)
+  return uploadViaBackend(file, section)
 }
 
 const PENDING_DELETES_KEY = 'inveneasy:pending-deletes'

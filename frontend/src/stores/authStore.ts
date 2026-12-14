@@ -1,6 +1,11 @@
 import { create } from 'zustand'
 import { supabase } from '../services/supabase'
 import { clearQueryCache } from '../services/offline/query-cache'
+import {
+  clearCachedUserId,
+  getCachedUserId,
+  setCachedUserId,
+} from '../services/offline/user-scope'
 import type { User, Session } from '@supabase/supabase-js'
 import type { UserProfile } from '../types'
 
@@ -30,13 +35,23 @@ export const useAuthStore = create<AuthState>((set) => ({
       const { data: { session } } = await supabase.auth.getSession()
 
       if (session?.user) {
+        setCachedUserId(session.user.id)
         set({ user: session.user, session, initialized: true })
       } else {
-        set({ initialized: true })
+        // Sin conexión se mantiene la última sesión recordada.
+        const cachedId = getCachedUserId()
+        const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+        if (offline && cachedId) {
+          set({ user: { id: cachedId } as User, session: null, initialized: true })
+        } else {
+          set({ initialized: true })
+        }
       }
 
       // Listener para cambios de auth (login, logout, token refresh)
-      supabase.auth.onAuthStateChange((_event, session) => {
+      supabase.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT') clearCachedUserId()
+        if (session?.user) setCachedUserId(session.user.id)
         set({
           user: session?.user ?? null,
           session: session ?? null,
@@ -44,7 +59,12 @@ export const useAuthStore = create<AuthState>((set) => ({
       })
     } catch (error) {
       console.error('Error inicializando auth:', error)
-      set({ initialized: true })
+      // Sin conexión: se entra con la última cuenta recordada.
+      const cachedId = getCachedUserId()
+      set({
+        user: cachedId ? ({ id: cachedId } as User) : null,
+        initialized: true,
+      })
     }
   },
 
@@ -59,6 +79,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         },
       })
       if (error) throw error
+      if (data.user) setCachedUserId(data.user.id)
       set({ user: data.user, session: data.session })
     } finally {
       set({ loading: false })
@@ -73,6 +94,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         password,
       })
       if (error) throw error
+      if (data.user) setCachedUserId(data.user.id)
       set({ user: data.user, session: data.session })
     } finally {
       set({ loading: false })
@@ -80,13 +102,18 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   signOut: async () => {
-    await supabase.auth.signOut()
+    try {
+      await supabase.auth.signOut()
+    } catch {
+      // Sin conexión el cierre local sigue adelante.
+    }
     // Borra las lecturas guardadas para que otro usuario no vea datos ajenos.
     try {
       await clearQueryCache()
     } catch {
       // ignore
     }
+    clearCachedUserId()
     set({ user: null, session: null, profile: null })
   },
 }))

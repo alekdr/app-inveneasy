@@ -79,6 +79,9 @@ export async function initPushNotifications(): Promise<boolean> {
             id: hashToId(`push:${notification.id || Date.now()}`, 999_999),
             title: notification.title || 'InvenEasy',
             body: notification.body || '',
+            channelId: 'default',
+            smallIcon: 'ic_stat_inveneasy',
+            iconColor: '#7c3aed',
             extra: notification.data || {},
           },
         ],
@@ -89,6 +92,71 @@ export async function initPushNotifications(): Promise<boolean> {
   } catch (err) {
     console.warn('Push notifications no disponibles:', err)
     return false
+  }
+}
+
+// ===== Canales y aviso de actualización =====
+
+const UPDATES_NOTIFICATION_ID = 900_000_001
+const UPDATE_NOTIFIED_KEY = 'inven_notified_update'
+
+/** Crea los canales de Android (sin esto el aviso sale sin importancia). */
+export async function ensureNotificationChannels(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return
+  try {
+    await LocalNotifications.createChannel({
+      id: 'default',
+      name: 'Avisos',
+      importance: 4,
+      visibility: 1,
+      vibration: true,
+    })
+    await LocalNotifications.createChannel({
+      id: 'updates',
+      name: 'Actualizaciones',
+      description: 'Nuevas versiones de InvenEasy',
+      importance: 4,
+      visibility: 1,
+      vibration: true,
+    })
+  } catch {
+    // El canal ya existe o la plataforma no lo necesita.
+  }
+}
+
+/** Avisa en el teléfono cuando una actualización queda descargada. */
+export async function notifyUpdateReady(version: string): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return
+  if (!Capacitor.isPluginAvailable('LocalNotifications')) return
+
+  try {
+    if (localStorage.getItem(UPDATE_NOTIFIED_KEY) === version) return
+
+    await ensureNotificationChannels()
+
+    let permission = await LocalNotifications.checkPermissions()
+    if (permission.display !== 'granted') {
+      permission = await LocalNotifications.requestPermissions()
+    }
+    if (permission.display !== 'granted') return
+
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: UPDATES_NOTIFICATION_ID,
+          title: 'Actualización lista',
+          body: `InvenEasy ${version} ya está descargada. Abre la app y pulsa "Instalar ahora".`,
+          channelId: 'updates',
+          smallIcon: 'ic_stat_inveneasy',
+          iconColor: '#7c3aed',
+          schedule: { at: new Date(Date.now() + 2000) },
+          extra: { type: 'update', version },
+        },
+      ],
+    })
+    localStorage.setItem(UPDATE_NOTIFIED_KEY, version)
+  } catch (err) {
+    console.warn('No se pudo avisar de la actualización:', err)
   }
 }
 
@@ -158,8 +226,9 @@ async function scheduleBatch(notifications: PendingNotification[]) {
       body: n.body,
       schedule: n.schedule,
       extra: n.extra,
-      smallIcon: 'ic_stat_icon_config_sample',
+      smallIcon: 'ic_stat_inveneasy',
       iconColor: '#7c3aed',
+      channelId: 'default',
     })),
   })
 }

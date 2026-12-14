@@ -32,6 +32,7 @@ const config: CapacitorConfig = {
       checkInterval: 600000
     },
     LocalNotifications: {
+      smallIcon: 'ic_stat_inveneasy',
       iconColor: '#7c3aed'
     },
     SplashScreen: {

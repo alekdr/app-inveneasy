@@ -1,4 +1,5 @@
 import { offlineDb } from './database'
+import { getCachedUserId } from './user-scope'
 
 /**
  * Cache de lecturas (IndexedDB) para que las pantallas muestren sus datos
@@ -36,15 +37,21 @@ function looksLikeNetworkError(err: unknown): boolean {
   )
 }
 
+/** Separa la caché por cuenta: dos usuarios en el mismo teléfono no se mezclan. */
+function scopedKey(key: string): string {
+  const userId = getCachedUserId()
+  return userId ? `u:${userId}:${key}` : key
+}
+
 /** Lee del cache y escribe directo, sin esperar a la red. */
 export async function readCache<T>(key: string): Promise<T | undefined> {
-  const row = await offlineDb.query_cache.get(key)
+  const row = await offlineDb.query_cache.get(scopedKey(key))
   return row ? (row.data as T) : undefined
 }
 
 export async function writeCache(key: string, data: unknown): Promise<void> {
   await offlineDb.query_cache.put({
-    key,
+    key: scopedKey(key),
     data,
     updated_at: new Date().toISOString(),
   })
@@ -66,6 +73,13 @@ export async function cachedRead<T>(key: string, fetcher: () => Promise<T>): Pro
   try {
     const data = await fetcher()
     markNetworkSuccess()
+
+    // Sin conexión, una respuesta vacía no debe borrar lo que ya se veía.
+    if (offline && Array.isArray(data) && data.length === 0) {
+      const cached = await readCache<T>(key)
+      if (Array.isArray(cached) && cached.length > 0) return cached
+    }
+
     await writeCache(key, data)
     return data
   } catch (err) {

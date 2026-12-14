@@ -776,6 +776,14 @@ export default function SettingsPage() {
           Lo que borras se guarda 30 días. Puedes recuperarlo desde aquí.
         </p>
 
+        <button
+          type="button"
+          onClick={() => navigate('/trash')}
+          className="mb-3 w-full rounded-2xl bg-violet-600 py-2.5 text-xs font-bold text-white transition hover:bg-violet-700"
+        >
+          Abrir papelera{trashItems.length > 0 ? ` (${trashItems.length})` : ''}
+        </button>
+
         {trashItems.length === 0 ? (
           <p className="rounded-2xl bg-slate-50 px-3 py-3 text-[11px] font-medium text-slate-400 dark:bg-slate-800/40">
             La papelera está vacía.

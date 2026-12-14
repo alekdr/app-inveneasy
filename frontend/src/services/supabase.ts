@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
+import type { User } from '@supabase/supabase-js'
 import type { Recipe, RecipeLog, RecipeCategory, RecipeDifficulty } from '../types'
+import { getCachedUserId, setCachedUserId } from './offline/user-scope'
 import { cachedRead, markNetworkFailure, readCache, writeCache } from './offline/query-cache'
 import { enqueueOperation } from './offline/sync-queue'
 
@@ -37,6 +39,38 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   },
 })
 
+// Sesión sin conexión: guarda el id del usuario al entrar y lo devuelve cuando
+// la red no responde. Así las pantallas y los registros no piden iniciar sesión
+// solo porque el teléfono está en modo avión.
+const originalGetUser = supabase.auth.getUser.bind(supabase.auth)
+
+supabase.auth.getUser = (async () => {
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+
+  if (!offline) {
+    try {
+      const result = await originalGetUser()
+      if (result.data?.user) setCachedUserId(result.data.user.id)
+      // Token vencido o red inestable: se conserva la sesión recordada.
+      if (!result.data?.user && result.error) {
+        const cachedId = getCachedUserId()
+        if (cachedId) {
+          return { data: { user: { id: cachedId } as User }, error: null }
+        }
+      }
+      return result
+    } catch {
+      // Red caída a mitad de petición: se usa la sesión recordada.
+    }
+  }
+
+  const cachedId = getCachedUserId()
+  return {
+    data: { user: cachedId ? ({ id: cachedId } as User) : null },
+    error: null,
+  }
+}) as typeof supabase.auth.getUser
+
 // ===== Servicios de Categorías =====
 
 export async function fetchCategories() {
@@ -44,6 +78,9 @@ export async function fetchCategories() {
 }
 
 async function fetchCategoriesRemote() {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return []
+
   const { data, error } = await supabase
     .from('closet_categories')
     .select(`
@@ -53,6 +90,7 @@ async function fetchCategoriesRemote() {
         closet_items (id)
       )
     `)
+    .eq('user_id', user.id)
     .order('sort_order', { ascending: true })
 
   if (error) throw error
@@ -182,12 +220,16 @@ export async function fetchSubcategories(categoryId: string) {
 }
 
 async function fetchSubcategoriesRemote(categoryId: string) {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return []
+
   const { data, error } = await supabase
     .from('closet_subcategories')
     .select(`
       *,
       closet_items (id)
     `)
+    .eq('user_id', user.id)
     .eq('category_id', categoryId)
     .order('sort_order', { ascending: true })
 
@@ -289,9 +331,13 @@ export async function fetchItems(subcategoryId: string) {
 }
 
 async function fetchItemsRemote(subcategoryId: string) {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return []
+
   const { data, error } = await supabase
     .from('closet_items')
     .select('*')
+    .eq('user_id', user.id)
     .eq('subcategory_id', subcategoryId)
     .order('created_at', { ascending: false })
 
