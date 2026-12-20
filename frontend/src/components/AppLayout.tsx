@@ -10,7 +10,7 @@ import {
   IoHeartOutline,
   IoFlagOutline,
   IoLogOutOutline,
-  IoSettingsOutline,
+  IoPersonOutline,
   IoSearchOutline,
   IoRestaurantOutline,
   IoStatsChartOutline,
@@ -38,7 +38,7 @@ const navItems = [
   { path: '/goals', label: 'Metas', icon: <IoFlagOutline size={18} /> },
   { path: '/wishlist', label: 'Deseos', icon: <IoHeartOutline size={18} /> },
   { path: '/recipes', label: 'Recetas', icon: <IoRestaurantOutline size={18} /> },
-  { path: '/settings', label: 'Configuración', icon: <IoSettingsOutline size={18} /> },
+  { path: '/settings', label: 'Perfil', icon: <IoPersonOutline size={18} /> },
 ]
 
 export default function AppLayout() {

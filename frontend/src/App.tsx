@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import { useEffect } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { SplashScreen } from '@capacitor/splash-screen'
@@ -10,7 +10,7 @@ import { setSyncUser } from './services/offline'
 import { ensureDefaultCloset } from './services/defaultCloset'
 import { warmOfflineCache } from './services/offline/warm-cache'
 import { syncOfflineQueue } from './services/offlineSync'
-import { updateHomeWidget } from './services/homeWidget'
+import { updateHomeWidget, consumeHomeWidgetAction } from './services/homeWidget'
 
 // Layout
 import AppLayout from './components/AppLayout'
@@ -35,7 +35,28 @@ import RecipeDetailPage from './pages/RecipeDetailPage'
 import RecipeFormPage from './pages/RecipeFormPage'
 import SettingsPage from './pages/SettingsPage'
 import TrashPage from './pages/TrashPage'
+import QuotesPage from './pages/QuotesPage'
 import StatsPage from './pages/StatsPage'
+
+// Recibe la acción de los botones Gasto / Ingreso del widget de Android.
+function WidgetActionHandler() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    const check = async () => {
+      const action = await consumeHomeWidgetAction()
+      if (action) {
+        navigate('/finances', { state: { create: 'transaction', type: action } })
+      }
+    }
+    void check()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void check()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [navigate])
+  return null
+}
 
 function App() {
   const initialize = useAuthStore((s) => s.initialize)
@@ -99,6 +120,7 @@ function App() {
       {initialized && (
         <BrowserRouter>
           <BackButtonHandler />
+          <WidgetActionHandler />
           <UpdateBanner />
           <Routes>
             {/* Auth (sin layout) */}
@@ -139,6 +161,7 @@ function App() {
               {/* Configuración */}
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/trash" element={<TrashPage />} />
+              <Route path="/quotes" element={<QuotesPage />} />
             </Route>
           </Routes>
         </BrowserRouter>

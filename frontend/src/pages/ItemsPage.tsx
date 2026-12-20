@@ -152,6 +152,7 @@ export default function ItemsPage() {
       }
 
       await triggerHaptic()
+      window.dispatchEvent(new CustomEvent('inven_closet_changed'))
       setIsModalOpen(false)
       await loadData()
     } catch (err: any) {
@@ -175,6 +176,7 @@ export default function ItemsPage() {
       await triggerHaptic()
       toast.success('Elemento movido a la papelera')
       setItems(items.filter((i) => i.id !== itemId))
+      window.dispatchEvent(new CustomEvent('inven_closet_changed'))
     } catch {
       toast.error('Error al eliminar')
     }

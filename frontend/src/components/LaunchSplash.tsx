@@ -27,7 +27,8 @@ export default function LaunchSplash({ ready }: LaunchSplashProps) {
     }
 
     const revealTimer = window.setTimeout(() => setRevealWordmark(true), 360)
-    const doneTimer = window.setTimeout(() => setMinDurationDone(true), 6000)
+    // 3 palabras del loader (2 s cada una) antes de mostrar el dashboard.
+    const doneTimer = window.setTimeout(() => setMinDurationDone(true), 6200)
 
     return () => {
       window.clearTimeout(revealTimer)

@@ -20,13 +20,32 @@ interface OutfitLog {
 
 const OUTFIT_KEY = 'inven_outfit_calendar'
 
-const DEFAULT_COLORS = [
-  { name: 'Negro', hex: '#18181b', count: 6 },
-  { name: 'Blanco', hex: '#f4f4f5', count: 5 },
-  { name: 'Azul', hex: '#3b82f6', count: 4 },
-  { name: 'Beige', hex: '#d6c7b2', count: 3 },
-  { name: 'Verde', hex: '#10b981', count: 2 },
-]
+const COLOR_HEX: Record<string, string> = {
+  negro: '#18181b',
+  blanco: '#f4f4f5',
+  azul: '#3b82f6',
+  beige: '#d6c7b2',
+  verde: '#10b981',
+  rojo: '#ef4444',
+  gris: '#9ca3af',
+  rosado: '#f472b6',
+  amarillo: '#facc15',
+  morado: '#8b5cf6',
+  naranja: '#f97316',
+  café: '#92400e',
+  marron: '#92400e',
+}
+
+function colorToHex(name: string) {
+  const key = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  return COLOR_HEX[key] || '#7c3aed'
+}
+
+interface ColorStat {
+  name: string
+  hex: string
+  count: number
+}
 
 export default function ClosetInsights() {
   const [forgottenItems, setForgottenItems] = useState<any[]>([])
@@ -40,9 +59,10 @@ export default function ClosetInsights() {
   const [newOutfit, setNewOutfit] = useState('')
   const [editingDate, setEditingDate] = useState<string | null>(null)
   const [editingOutfit, setEditingOutfit] = useState('')
-  const [colorStats, setColorStats] = useState(DEFAULT_COLORS)
+  const [colorStats, setColorStats] = useState<ColorStat[]>([])
 
   useEffect(() => {
+    let active = true
     const loadForgotten = async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser()
@@ -53,37 +73,49 @@ export default function ClosetInsights() {
           .eq('user_id', user.id)
           .limit(50)
 
-        if (data && data.length > 0) {
+        if (!active) return
+        const list = data || []
+        if (list.length > 0) {
           const ninetyDaysAgo = Date.now() - 90 * 24 * 60 * 60 * 1000
-          const old = data.filter((item) => {
+          const old = list.filter((item) => {
             const d = new Date(item.updated_at || item.created_at).getTime()
             return d < ninetyDaysAgo
           })
           setForgottenItems(old.slice(0, 4))
-
-          // Calcular paleta real si hay colores
-          const counts: Record<string, number> = {}
-          data.forEach((item) => {
-            const c = (item.color || '').trim()
-            if (c) counts[c] = (counts[c] || 0) + 1
-          })
-          const entries = Object.entries(counts)
-          if (entries.length > 0) {
-            setColorStats(
-              entries.slice(0, 5).map(([name, count]) => ({
-                name,
-                hex: '#7c3aed',
-                count,
-              }))
-            )
-          }
+        } else {
+          setForgottenItems([])
         }
+
+        // Paleta real: solo colores de prendas existentes
+        const counts: Record<string, number> = {}
+        list.forEach((item) => {
+          const c = (item.color || '').trim()
+          if (c) counts[c] = (counts[c] || 0) + 1
+        })
+        const entries = Object.entries(counts).sort((a, b) => b[1] - a[1])
+        setColorStats(
+          entries.slice(0, 5).map(([name, count]) => ({
+            name,
+            hex: colorToHex(name),
+            count,
+          }))
+        )
       } catch {
         // Offline fallback
       }
     }
     void loadForgotten()
+    const refresh = () => { void loadForgotten() }
+    window.addEventListener('inven_closet_changed', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      active = false
+      window.removeEventListener('inven_closet_changed', refresh)
+      window.removeEventListener('focus', refresh)
+    }
   }, [])
+
+
 
   const handleMarkUsedToday = async (id: string) => {
     setForgottenItems((prev) => prev.filter((i) => i.id !== id))
@@ -190,30 +222,38 @@ export default function ClosetInsights() {
           <IoColorPaletteOutline size={18} className="text-[var(--accent)]" />
           <h3 className="text-sm font-bold text-[var(--text)]">Paleta de Colores del Armario</h3>
         </div>
-        <div className="flex h-3 w-full overflow-hidden rounded-full bg-[var(--surface-muted)] mb-3">
-          {colorStats.map((c) => (
-            <div
-              key={c.name}
-              style={{ width: `${(c.count / totalColors) * 100}%`, backgroundColor: c.hex }}
-              title={`${c.name}: ${c.count}`}
-            />
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-2 mb-2">
-          {colorStats.map((c) => (
-            <span
-              key={c.name}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text)]"
-            >
-              <span className="h-2.5 w-2.5 rounded-full border border-black/10" style={{ backgroundColor: c.hex }} />
-              {c.name} ({c.count})
-            </span>
-          ))}
-        </div>
-        <p className="text-[11px] text-[var(--text-muted)]">
-          Sugerencia: Agrega tonos <span className="font-bold text-[var(--text)]">Terracota</span> o{' '}
-          <span className="font-bold text-[var(--text)]">Gris perla</span> para ampliar tus combinaciones.
-        </p>
+        {colorStats.length === 0 ? (
+          <p className="text-xs text-[var(--text-muted)]">
+            Aún no hay colores. Agrega prendas para ver tu paleta.
+          </p>
+        ) : (
+          <>
+            <div className="flex h-3 w-full overflow-hidden rounded-full bg-[var(--surface-muted)] mb-3">
+              {colorStats.map((c) => (
+                <div
+                  key={c.name}
+                  style={{ width: `${(c.count / totalColors) * 100}%`, backgroundColor: c.hex }}
+                  title={`${c.name}: ${c.count}`}
+                />
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2 mb-2">
+              {colorStats.map((c) => (
+                <span
+                  key={c.name}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text)]"
+                >
+                  <span className="h-2.5 w-2.5 rounded-full border border-black/10" style={{ backgroundColor: c.hex }} />
+                  {c.name} ({c.count})
+                </span>
+              ))}
+            </div>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Sugerencia: Agrega tonos <span className="font-bold text-[var(--text)]">Terracota</span> o{' '}
+              <span className="font-bold text-[var(--text)]">Gris perla</span> para ampliar tus combinaciones.
+            </p>
+          </>
+        )}
       </div>
 
       {/* 3. Calendario de Outfits Usados */}

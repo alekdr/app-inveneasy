@@ -4,9 +4,11 @@
     <string name="title_activity_main">InvenEasy</string>
     <string name="package_name">com.inven.easy</string>
     <string name="custom_url_scheme">com.inven.easy</string>
-    <string name="widget_description">Resumen del día: hábitos, tareas y gastos</string>
-    <string name="widget_subtitle">RESUMEN DE HOY</string>
-    <string name="widget_habits_label">Hábitos</string>
-    <string name="widget_tasks_label">Tareas pendientes</string>
-    <string name="widget_expense_label">Gastos de hoy</string>
+    <string name="widget_description">Frase del día y acceso rápido para registrar gastos o ingresos</string>
+    <string name="widget_subtitle">FRASE DEL DÍA</string>
+    <string name="widget_quote_default">Registra tu gasto o ingreso de hoy</string>
+    <string name="widget_expense_button">+ Gasto</string>
+    <string name="widget_income_button">+ Ingreso</string>
+    <string name="widget_notification_channel">Frase de InvenEasy</string>
+    <string name="widget_notification_empty">Registra tu gasto o ingreso de hoy</string>
 </resources>

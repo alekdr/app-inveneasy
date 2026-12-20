@@ -136,9 +136,11 @@ export default function FinancesPage() {
   const location = useLocation()
   const navigate = useNavigate()
   useEffect(() => {
-    const state = location.state as { create?: string } | null
+    const state = location.state as { create?: string; type?: 'income' | 'expense' } | null
     if (!state?.create) return
     setActiveTab('transactions')
+    if (state.type === 'income' || state.type === 'expense') setTransType(state.type)
+    else setTransType('expense')
     setIsTransModalOpen(true)
     navigate(location.pathname, { replace: true, state: null })
   }, [location.state, location.pathname, navigate])

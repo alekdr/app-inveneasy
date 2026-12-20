@@ -12,7 +12,7 @@ import {
   IoFlagOutline,
   IoHeartOutline,
   IoRestaurantOutline,
-  IoSettingsOutline,
+  IoPersonOutline,
   IoArrowForward,
   IoArrowDownOutline,
   IoArrowUpOutline,
@@ -33,7 +33,7 @@ const moreItems = [
   { path: '/goals', label: 'Metas', hint: 'Objetivos con progreso', icon: <IoFlagOutline size={19} /> },
   { path: '/wishlist', label: 'Deseos', hint: 'Lo que quieres comprar', icon: <IoHeartOutline size={19} /> },
   { path: '/recipes', label: 'Recetas', hint: 'Tu recetario personal', icon: <IoRestaurantOutline size={19} /> },
-  { path: '/settings', label: 'Configuración', hint: 'Preferencias y cuenta', icon: <IoSettingsOutline size={19} /> },
+  { path: '/settings', label: 'Perfil', hint: 'Tu cuenta y preferencias', icon: <IoPersonOutline size={19} /> },
 ]
 
 export default function BottomTabBar() {
@@ -240,10 +240,10 @@ export default function BottomTabBar() {
             ref={(el) => { tabRefs.current.mas = el }}
             to="/settings"
             className={tabClass}
-            aria-label="Configuración"
+            aria-label="Perfil"
           >
-            <IoSettingsOutline size={21} aria-hidden="true" />
-            <span>Config.</span>
+            <IoPersonOutline size={21} aria-hidden="true" />
+            <span>Perfil</span>
           </NavLink>
         </div>
       </nav>
