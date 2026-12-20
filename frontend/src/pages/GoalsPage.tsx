@@ -63,6 +63,36 @@ const FILTERS: Array<{ value: GoalFilter; label: string }> = [
   { value: 'long_term', label: 'Largo' },
 ]
 
+// Unidades de medida agrupadas por tipo de meta (mismo selector que en Hábitos).
+const UNIT_GROUPS: { label: string; units: string[] }[] = [
+  { label: 'Dinero', units: ['COP', 'USD', 'EUR', 'pesos', 'dólares', 'euros'] },
+  { label: 'Tiempo', units: ['minutos', 'horas', 'días', 'semanas', 'meses'] },
+  { label: 'Cantidad', units: ['veces', 'unidades', 'páginas', 'libros', 'capítulos', 'series', 'porciones'] },
+  { label: 'Distancia y movimiento', units: ['pasos', 'km', 'metros', 'repeticiones'] },
+  { label: 'Peso y salud', units: ['kg', 'libras', 'calorías', 'gramos'] },
+]
+const ALL_UNITS = Array.from(new Set(UNIT_GROUPS.flatMap((g) => g.units)))
+
+function normalizeText(value: string): string {
+  return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+}
+
+/** Sugiere unidades según el título de la meta. */
+function suggestUnitsFor(name: string): string[] {
+  const n = normalizeText(name)
+  const has = (...words: string[]) => words.some((w) => n.includes(w))
+
+  if (has('ahorr', 'dinero', 'plata', 'fondo', 'invert', 'deuda', 'pagar', 'comprar', 'viaje')) {
+    return ['COP', 'USD', 'EUR', 'meses']
+  }
+  if (has('leer', 'libro', 'lectura')) return ['libros', 'páginas', 'capítulos']
+  if (has('correr', 'caminar', 'paso', 'bici', 'ciclismo', 'maraton')) return ['km', 'pasos', 'minutos']
+  if (has('peso', 'adelgaz', 'bajar', 'gimnasio', 'gym', 'entren', 'ejercicio')) return ['kg', 'repeticiones', 'días', 'minutos']
+  if (has('estudiar', 'curso', 'idioma', 'ingles', 'aprender')) return ['horas', 'minutos', 'días', 'capítulos']
+  if (has('beber', 'agua', 'hidrat')) return ['vasos', 'litros', 'días']
+  return ['veces', 'unidades', 'días', 'minutos']
+}
+
 const EMPTY_FORM = {
   title: '',
   description: '',
@@ -102,6 +132,7 @@ export default function GoalsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null)
   const [form, setForm] = useState<GoalForm>(EMPTY_FORM)
+  const [customUnit, setCustomUnit] = useState(false)
   const [saving, setSaving] = useState(false)
 
   // Atajo de búsqueda: abre el formulario al llegar con { create: true }
@@ -112,6 +143,7 @@ export default function GoalsPage() {
     if (!state?.create) return
     setEditingGoal(null)
     setForm(EMPTY_FORM)
+    setCustomUnit(false)
     setIsModalOpen(true)
     navigate(location.pathname, { replace: true, state: null })
   }, [location.state, location.pathname, navigate])
@@ -199,12 +231,14 @@ export default function GoalsPage() {
     await triggerHaptic()
     setEditingGoal(null)
     setForm(EMPTY_FORM)
+    setCustomUnit(false)
     setIsModalOpen(true)
   }
 
   const openEditModal = async (goal: Goal) => {
     await triggerHaptic()
     setEditingGoal(goal)
+    setCustomUnit(Boolean(goal.unit) && !ALL_UNITS.includes(goal.unit ?? ''))
     setForm({
       title: goal.title,
       description: goal.description ?? '',
@@ -724,7 +758,7 @@ export default function GoalsPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label
                     htmlFor="goal-target"
@@ -766,23 +800,77 @@ export default function GoalsPage() {
                     className={inputClass}
                   />
                 </div>
+              </div>
 
-                <div>
-                  <label
-                    htmlFor="goal-unit"
-                    className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400"
-                  >
-                    Unidad
-                  </label>
+              <div>
+                <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Unidad de medida
+                </span>
+                <p className="mb-2 text-[11px] text-slate-400">
+                  {form.title.trim()
+                    ? `Sugeridas para "${form.title.trim()}". Elige cómo lo mides:`
+                    : 'Escribe la meta y elige cómo la mides:'}
+                </p>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Unidades sugeridas">
+                  {suggestUnitsFor(form.title).map((u) => (
+                    <button
+                      key={u}
+                      type="button"
+                      onClick={() => {
+                        setCustomUnit(false)
+                        updateField('unit', u)
+                      }}
+                      aria-pressed={!customUnit && form.unit === u}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                        !customUnit && form.unit === u
+                          ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      {u}
+                    </button>
+                  ))}
+                </div>
+                <label htmlFor="goal-unit" className="mt-2 mb-1 block text-[11px] font-semibold text-slate-400">
+                  Más unidades
+                </label>
+                <select
+                  id="goal-unit"
+                  value={customUnit ? '__custom__' : form.unit}
+                  onChange={(event) => {
+                    if (event.target.value === '__custom__') {
+                      setCustomUnit(true)
+                      updateField('unit', '')
+                    } else {
+                      setCustomUnit(false)
+                      updateField('unit', event.target.value)
+                    }
+                  }}
+                  className={inputClass}
+                >
+                  <option value="">Sin unidad</option>
+                  {UNIT_GROUPS.map((group) => (
+                    <optgroup key={group.label} label={group.label}>
+                      {group.units.map((u) => (
+                        <option key={`${group.label}-${u}`} value={u}>
+                          {u}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                  <option value="__custom__">Otra unidad…</option>
+                </select>
+                {customUnit && (
                   <input
-                    id="goal-unit"
                     type="text"
                     value={form.unit}
                     onChange={(event) => updateField('unit', event.target.value)}
-                    placeholder="COP, kg..."
-                    className={inputClass}
+                    placeholder="Escribe la unidad (ej. COP, kg...)"
+                    maxLength={40}
+                    className={`${inputClass} mt-2`}
+                    aria-label="Otra unidad de medida"
                   />
-                </div>
+                )}
               </div>
 
               <div className="flex gap-2 pt-2">
