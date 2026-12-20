@@ -134,7 +134,11 @@ export default function AuthPage() {
         <div className="flex flex-col justify-center px-6 py-5 md:px-10 md:py-10">
           <div className="mx-auto w-full max-w-sm">
             <div className="mb-4 text-center md:mb-6">
-              <div className="aurora-icon mx-auto mb-3 h-12 w-12 rounded-[18px] text-lg font-black md:mb-4 md:h-14 md:w-14 md:rounded-[20px] md:text-xl">i</div>
+              <img
+                src="/logo.png"
+                alt="InvenEasy"
+                className="mx-auto mb-3 h-12 w-12 rounded-[18px] object-contain md:mb-4 md:h-14 md:w-14 md:rounded-[20px]"
+              />
               <h2 className="display text-2xl font-bold text-[var(--text)]">
                 {isLogin ? 'Inicia sesión.' : 'Crea tu cuenta.'}
               </h2>

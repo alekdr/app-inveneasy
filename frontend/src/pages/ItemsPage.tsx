@@ -12,6 +12,7 @@ import {
 } from 'react-icons/io5'
 import {
   fetchItems,
+  fetchSubcategories,
   createItem,
   updateItem,
   supabase,
@@ -53,7 +54,16 @@ export default function ItemsPage() {
           .single()
         if (sub) setSubName(sub.name)
       } catch {
-        // se mantiene el título anterior
+        // Sin conexión: se busca el nombre en la copia local de subcategorías.
+        try {
+          if (categoryId) {
+            const subs = await fetchSubcategories(categoryId)
+            const found = (subs ?? []).find((s: any) => s.id === subId)
+            if (found?.name) setSubName(found.name)
+          }
+        } catch {
+          // se mantiene el título anterior
+        }
       }
 
       const fetched = await fetchItems(subId)
@@ -126,11 +136,15 @@ export default function ItemsPage() {
       }
 
       if (editingItem) {
-        await updateItem(editingItem.id, {
-          name: itemName.trim(),
-          image_url: finalImageUrl,
-          cloudinary_public_id: finalPublicId,
-        })
+        await updateItem(
+          editingItem.id,
+          {
+            name: itemName.trim(),
+            image_url: finalImageUrl,
+            cloudinary_public_id: finalPublicId,
+          },
+          subId
+        )
         toast.success('Elemento actualizado')
       } else {
         await createItem(subId, itemName.trim(), finalImageUrl, finalPublicId)
@@ -156,7 +170,8 @@ export default function ItemsPage() {
     })
     if (!ok) return
     try {
-      await trashAndDelete('closet_items', itemId)
+      const row = items.find((i) => i.id === itemId)
+      await trashAndDelete('closet_items', itemId, row as unknown as Record<string, unknown>)
       await triggerHaptic()
       toast.success('Elemento movido a la papelera')
       setItems(items.filter((i) => i.id !== itemId))

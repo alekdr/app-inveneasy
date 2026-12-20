@@ -10,7 +10,6 @@ import {
   IoAlertCircleOutline as WarningIcon,
 } from 'react-icons/io5'
 import {
-  supabase,
   fetchHabits,
   createHabit,
   logHabitProgress,
@@ -21,16 +20,87 @@ import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
 import { toast } from 'sonner'
 import HabitsInsights from '../components/HabitsInsights'
-import { isOnline, addToOfflineQueue } from '../services/offlineSync'
 import type { HabitWithProgress } from '../types'
 import { SkeletonLoader } from '../components/SkeletonLoader'
 
 const PRESET_TEMPLATES = [
   { name: 'Beber 2L de Agua', unit: 'vasos', target: 8, is_measurable: true, color: '#38bdf8' },
-  { name: 'Lectura 20 min', unit: 'min', target: 20, is_measurable: true, color: '#a855f7' },
-  { name: 'Entrenamiento físico', unit: 'min', target: 45, is_measurable: true, color: '#f97316' },
-  { name: 'Meditación', unit: 'min', target: 10, is_measurable: true, color: '#10b981' },
+  { name: 'Lectura 20 min', unit: 'minutos', target: 20, is_measurable: true, color: '#a855f7' },
+  { name: 'Entrenamiento físico', unit: 'minutos', target: 45, is_measurable: true, color: '#f97316' },
+  { name: 'Meditación', unit: 'minutos', target: 10, is_measurable: true, color: '#10b981' },
 ]
+
+// Unidades de medida agrupadas por tipo de hábito.
+const UNIT_GROUPS: { label: string; units: string[] }[] = [
+  { label: 'Tiempo', units: ['minutos', 'horas'] },
+  { label: 'Líquidos', units: ['vasos', 'litros', 'ml', 'botellas'] },
+  { label: 'Distancia y movimiento', units: ['pasos', 'km', 'metros', 'repeticiones'] },
+  { label: 'Cantidad', units: ['veces', 'páginas', 'capítulos', 'series', 'porciones'] },
+  { label: 'Comida y salud', units: ['porciones', 'calorías', 'gramos'] },
+]
+const ALL_UNITS = Array.from(new Set(UNIT_GROUPS.flatMap((g) => g.units)))
+
+function normalizeText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+}
+
+/** Sugiere unidades según el nombre del hábito. */
+function suggestUnitsFor(name: string): string[] {
+  const n = normalizeText(name)
+  const has = (...words: string[]) => words.some((w) => n.includes(w))
+
+  if (has('agua', 'beber', 'hidrat', 'liquido', 'tomar')) return ['vasos', 'litros', 'ml', 'botellas']
+  if (has('leer', 'lectura', 'libro')) return ['páginas', 'capítulos', 'minutos']
+  if (has('correr', 'caminar', 'paso', 'ciclismo', 'bici', 'caminata')) return ['minutos', 'km', 'pasos', 'metros']
+  if (has('entren', 'gym', 'gimnasio', 'ejercicio', 'pesa', 'flexion', 'sentadilla', 'abdominal')) return ['repeticiones', 'minutos', 'series']
+  if (has('dormir', 'sueno', 'descans')) return ['horas', 'minutos']
+  if (has('comer', 'comida', 'dieta', 'vegetal', 'fruta', 'proteina', 'comida')) return ['porciones', 'calorías', 'gramos']
+  if (has('medit', 'respir', 'yoga', 'estudiar', 'trabajar', 'orar', 'piano', 'guitarra')) return ['minutos', 'horas', 'veces']
+  return ['veces', 'minutos', 'páginas', 'horas']
+}
+
+/** Texto de ayuda y ejemplo según la unidad elegida. */
+function unitHint(unit: string): { help: string; placeholder: string } {
+  switch (unit) {
+    case 'minutos':
+      return { help: 'Ej. 30 minutos', placeholder: '30' }
+    case 'horas':
+      return { help: 'Ej. 8 horas', placeholder: '8' }
+    case 'vasos':
+      return { help: 'Ej. 8 vasos', placeholder: '8' }
+    case 'litros':
+      return { help: 'Ej. 2 litros', placeholder: '2' }
+    case 'ml':
+      return { help: 'Ej. 2000 ml', placeholder: '2000' }
+    case 'botellas':
+      return { help: 'Ej. 4 botellas', placeholder: '4' }
+    case 'pasos':
+      return { help: 'Ej. 8000 pasos', placeholder: '8000' }
+    case 'km':
+      return { help: 'Ej. 5 km', placeholder: '5' }
+    case 'metros':
+      return { help: 'Ej. 500 metros', placeholder: '500' }
+    case 'repeticiones':
+      return { help: 'Ej. 20 repeticiones', placeholder: '20' }
+    case 'páginas':
+      return { help: 'Ej. 20 páginas', placeholder: '20' }
+    case 'capítulos':
+      return { help: 'Ej. 1 capítulo', placeholder: '1' }
+    case 'series':
+      return { help: 'Ej. 3 series', placeholder: '3' }
+    case 'porciones':
+      return { help: 'Ej. 5 porciones', placeholder: '5' }
+    case 'calorías':
+      return { help: 'Ej. 500 calorías', placeholder: '500' }
+    case 'gramos':
+      return { help: 'Ej. 200 gramos', placeholder: '200' }
+    default:
+      return { help: `Ej. 3 ${unit || 'veces'}`, placeholder: '3' }
+  }
+}
 
 export default function HabitsPage() {
   const todayStr = new Date().toISOString().split('T')[0]
@@ -46,6 +116,8 @@ export default function HabitsPage() {
   const [isMeasurable, setIsMeasurable] = useState(false)
   const [targetValue, setTargetValue] = useState('1')
   const [unit, setUnit] = useState('veces')
+  const suggestedUnits = suggestUnitsFor(name)
+  const hint = unitHint(unit)
   const [saving, setSaving] = useState(false)
 
   // Atajo de búsqueda: abre el formulario al llegar con { create: true }
@@ -131,24 +203,6 @@ export default function HabitsPage() {
           h.id === habit.id ? { ...h, status: nextStatus, progress_value: nextVal } : h
         )
       )
-      if (!isOnline()) {
-        const { data: { user } } = await supabase.auth.getUser()
-        addToOfflineQueue({
-          table: 'habit_logs',
-          action: 'upsert',
-          payload: {
-            habit_id: habit.id,
-            user_id: user?.id,
-            log_date: todayStr,
-            status: nextStatus,
-            progress_value: nextVal,
-            updated_at: new Date().toISOString(),
-          },
-          options: { onConflict: 'habit_id,log_date' },
-        })
-        if (nextStatus === 'completed') toast.success('¡Hábito completado! (sin conexión, se sincronizará)')
-        return
-      }
       await logHabitProgress(habit.id, todayStr, nextStatus, nextVal)
       await loadData()
       if (nextStatus === 'completed') toast.success('¡Hábito completado!')
@@ -169,24 +223,6 @@ export default function HabitsPage() {
           h.id === habit.id ? { ...h, status: nextStatus, progress_value: nextVal } : h
         )
       )
-      if (!isOnline()) {
-        const { data: { user } } = await supabase.auth.getUser()
-        addToOfflineQueue({
-          table: 'habit_logs',
-          action: 'upsert',
-          payload: {
-            habit_id: habit.id,
-            user_id: user?.id,
-            log_date: todayStr,
-            status: nextStatus,
-            progress_value: nextVal,
-            updated_at: new Date().toISOString(),
-          },
-          options: { onConflict: 'habit_id,log_date' },
-        })
-        if (nextStatus === 'completed') toast.success('¡Meta diaria alcanzada! (sin conexión)')
-        return
-      }
       await logHabitProgress(habit.id, todayStr, nextStatus, nextVal)
       await loadData()
       if (nextStatus === 'completed') toast.success('¡Meta diaria alcanzada!')
@@ -221,7 +257,8 @@ export default function HabitsPage() {
     })
     if (!ok) return
     try {
-      await trashAndDelete('habits', habitId)
+      const row = habits.find((h) => h.id === habitId)
+      await trashAndDelete('habits', habitId, row as unknown as Record<string, unknown>)
       await triggerHaptic()
       toast.success('Hábito movido a la papelera')
       setHabits((prev) => prev.filter((h) => h.id !== habitId))
@@ -545,41 +582,87 @@ export default function HabitsPage() {
                 <input
                   type="checkbox"
                   checked={isMeasurable}
-                  onChange={(e) => setIsMeasurable(e.target.checked)}
+                  onChange={(e) => {
+                    const checked = e.target.checked
+                    setIsMeasurable(checked)
+                    if (checked && (!unit || unit === 'veces')) {
+                      setUnit(suggestedUnits[0] ?? 'veces')
+                    }
+                  }}
                   className="h-5 w-5 rounded-md text-slate-900"
                 />
               </div>
 
               {isMeasurable && (
-                <div className="grid grid-cols-2 gap-2 animate-in fade-in">
+                <div className="flex flex-col gap-3 animate-in fade-in">
+                  <div>
+                    <span className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                      Unidad de medida
+                    </span>
+                    <p className="mb-2 text-[11px] text-slate-400">
+                      {name.trim()
+                        ? `Sugeridas para "${name.trim()}". Elige cómo lo mides:`
+                        : 'Escribe el hábito y elige cómo lo mides:'}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Unidades sugeridas">
+                      {suggestedUnits.map((u) => (
+                        <button
+                          key={u}
+                          type="button"
+                          onClick={() => setUnit(u)}
+                          aria-pressed={unit === u}
+                          className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                            unit === u
+                              ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                          }`}
+                        >
+                          {u}
+                        </button>
+                      ))}
+                    </div>
+                    <label htmlFor="habit-unit" className="mt-2 mb-1 block text-[11px] font-semibold text-slate-400">
+                      Más unidades
+                    </label>
+                    <select
+                      id="habit-unit"
+                      value={ALL_UNITS.includes(unit) ? unit : '__custom__'}
+                      onChange={(e) => {
+                        if (e.target.value !== '__custom__') setUnit(e.target.value)
+                      }}
+                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold outline-none focus:border-slate-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    >
+                      {!ALL_UNITS.includes(unit) && (
+                        <option value="__custom__">{unit || 'Otra unidad'}</option>
+                      )}
+                      {UNIT_GROUPS.map((group) => (
+                        <optgroup key={group.label} label={group.label}>
+                          {group.units.map((u) => (
+                            <option key={`${group.label}-${u}`} value={u}>
+                              {u}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </div>
+
                   <div>
                     <label htmlFor="habit-target" className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
-                      Cantidad objetivo
+                      Cantidad objetivo ({unit})
                     </label>
                     <input
                       id="habit-target"
                       type="number"
                       step="any"
-                      placeholder="8"
+                      min="0"
+                      placeholder={hint.placeholder}
                       value={targetValue}
                       onChange={(e) => setTargetValue(e.target.value)}
                       className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold outline-none focus:border-slate-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                       aria-describedby="target-help"
                     />
-                    <p id="target-help" className="mt-1 text-xs text-slate-400">Número de unidades (ej. 8 vasos)</p>
-                  </div>
-                  <div>
-                    <label htmlFor="habit-unit" className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
-                      Unidad de medida
-                    </label>
-                    <input
-                      id="habit-unit"
-                      type="text"
-                      placeholder="vasos, min..."
-                      value={unit}
-                      onChange={(e) => setUnit(e.target.value)}
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold outline-none focus:border-slate-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                    />
+                    <p id="target-help" className="mt-1 text-xs text-slate-400">{hint.help}</p>
                   </div>
                 </div>
               )}

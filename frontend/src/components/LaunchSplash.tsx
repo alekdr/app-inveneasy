@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { GooeyWaveLoader } from './GooeyWaveLoader'
+import { GrowthLoader } from './GrowthLoader'
 
 interface LaunchSplashProps {
   ready: boolean
@@ -136,7 +136,7 @@ export default function LaunchSplash({ ready }: LaunchSplashProps) {
               }
               className="mt-6 flex items-center justify-center"
             >
-              <GooeyWaveLoader className="text-[11px] sm:text-[12px]" />
+              <GrowthLoader className="text-[17px] sm:text-[20px]" aria-hidden="true" />
           </motion.div>
         </div>
         </motion.div>

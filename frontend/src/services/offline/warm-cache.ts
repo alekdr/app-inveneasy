@@ -8,6 +8,7 @@ import {
   fetchRecipesStats,
   fetchWishlist,
 } from '../supabase'
+import { fetchCategoryBudgets, fetchFixedExpenses } from '../finances'
 import { writeCache } from './query-cache'
 
 /**
@@ -42,6 +43,57 @@ export async function warmOfflineCache(): Promise<void> {
     () => fetchRecipes(),
     () => fetchRecipesStats(),
     () => fetchCalendarEvents(firstDay, lastDay),
+    async () => {
+      // Finanzas: una sola copia con sus seis listas.
+      const [trans, shops, savs, dbs, budgets, fixed] = await Promise.all([
+        supabase
+          .from('financial_transactions')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('transaction_date', { ascending: false }),
+        supabase
+          .from('shopping_items')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('savings')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('saving_date', { ascending: false }),
+        supabase
+          .from('debts')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false }),
+        fetchCategoryBudgets(),
+        fetchFixedExpenses(),
+      ])
+      if (trans.error) throw trans.error
+      if (shops.error) throw shops.error
+      if (savs.error) throw savs.error
+      if (dbs.error) throw dbs.error
+      const transactions = trans.data ?? []
+      await writeCache(`finances:${user.id}`, {
+        transactions,
+        shopping: shops.data ?? [],
+        savings: savs.data ?? [],
+        debts: dbs.data ?? [],
+        budgets: budgets ?? [],
+        fixed: fixed ?? [],
+      })
+      await writeCache(`dashboard:transactions:${user.id}`, transactions)
+    },
+    async () => {
+      const { data, error } = await supabase
+        .from('recipe_logs')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('cooked_date', { ascending: false })
+        .limit(50)
+      if (error) throw error
+      await writeCache('recipe_logs:all', data ?? [])
+    },
     async () => {
       const { data, error } = await supabase
         .from('goals')

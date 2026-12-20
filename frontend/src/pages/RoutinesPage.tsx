@@ -17,9 +17,8 @@ import { supabase } from '../services/supabase'
 import { trashAndDelete } from '../services/trash'
 import { triggerHaptic, scheduleRoutineNotification } from '../services/capacitor'
 import { toast } from 'sonner'
-import { isOnline, addToOfflineQueue } from '../services/offlineSync'
-import { cachedRead } from '../services/offline/query-cache'
 import { writeOnlineOrQueue } from '../services/offline/write'
+import { cachedRead } from '../services/offline/query-cache'
 import type { Routine, RoutineLog, RoutineWithStatus } from '../types'
 import { SkeletonLoader } from '../components/SkeletonLoader'
 
@@ -147,37 +146,61 @@ export default function RoutinesPage() {
         prev.map((r) => (r.id === routine.id ? { ...r, status: targetStatus } : r))
       )
 
-      if (!isOnline()) {
-        addToOfflineQueue({
-          table: 'routine_logs',
-          action: 'upsert',
-          payload: {
-            routine_id: routine.id,
-            user_id: user.id,
-            log_date: selectedDate,
-            status: targetStatus,
-            updated_at: new Date().toISOString(),
-          },
-          options: { onConflict: 'routine_id,log_date' },
-        })
-        if (targetStatus === 'completed') toast.success('Rutina completada (sin conexión, se sincronizará)')
-        return
+      const payload = {
+        routine_id: routine.id,
+        user_id: user.id,
+        log_date: selectedDate,
+        status: targetStatus,
+        updated_at: new Date().toISOString(),
       }
+      const cacheKey = `routines:${user.id}:${selectedDate}`
 
-      const { error } = await supabase
-        .from('routine_logs')
-        .upsert(
-          {
-            routine_id: routine.id,
-            user_id: user.id,
-            log_date: selectedDate,
-            status: targetStatus,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'routine_id,log_date' }
-        )
-
-      if (error) throw error
+      await writeOnlineOrQueue<unknown>({
+        userId: user.id,
+        table: 'routine_logs',
+        action: 'upsert',
+        payload,
+        options: { onConflict: 'routine_id,log_date' },
+        cacheKey,
+        updateCache: (cached, id) => {
+          if (!cached || typeof cached !== 'object') return cached
+          const snapshot = cached as {
+            userRoutines?: RoutineWithStatus[]
+            logs?: RoutineLog[]
+            allLogs?: RoutineLog[]
+          }
+          const logs = snapshot.logs ?? []
+          const existing = logs.find(
+            (l) => l.routine_id === routine.id && l.log_date === selectedDate
+          )
+          const nextLogs = existing
+            ? logs.map((l) =>
+                l.id === existing.id
+                  ? { ...l, status: targetStatus, updated_at: payload.updated_at }
+                  : l
+              )
+            : [...logs, { ...payload, id }]
+          return {
+            ...snapshot,
+            logs: nextLogs,
+            allLogs:
+              targetStatus === 'completed'
+                ? [
+                    ...(snapshot.allLogs ?? []),
+                    { ...payload, id } as RoutineLog,
+                  ]
+                : snapshot.allLogs,
+          }
+        },
+        fallback: (id) => ({ ...payload, id }),
+        online: async () => {
+          const { error } = await supabase
+            .from('routine_logs')
+            .upsert(payload, { onConflict: 'routine_id,log_date' })
+          if (error) throw error
+          return true
+        },
+      })
 
       if (targetStatus === 'completed') {
         toast.success('Rutina completada')
@@ -279,7 +302,8 @@ export default function RoutinesPage() {
     })
     if (!ok) return
     try {
-      await trashAndDelete('routines', id)
+      const row = routines.find((r) => r.id === id)
+      await trashAndDelete('routines', id, row as unknown as Record<string, unknown>)
       await triggerHaptic()
       toast.success('Rutina movida a la papelera')
       setRoutines((prev) => prev.filter((r) => r.id !== id))

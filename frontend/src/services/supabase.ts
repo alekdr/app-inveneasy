@@ -291,16 +291,22 @@ export async function createSubcategory(categoryId: string, name: string) {
   }
 }
 
-export async function updateSubcategory(subcategoryId: string, name: string) {
+export async function updateSubcategory(subcategoryId: string, name: string, categoryId?: string) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Usuario no autenticado')
 
+  const cacheKey = categoryId ? `closet_subcategories:${categoryId}` : undefined
   return writeOnlineOrQueue({
     userId: user.id,
     table: 'closet_subcategories',
     action: 'update',
     recordId: subcategoryId,
     payload: { name },
+    cacheKey,
+    updateCache: (cached) =>
+      Array.isArray(cached)
+        ? cached.map((s: any) => (s.id === subcategoryId ? { ...s, name } : s))
+        : cached,
     fallback: () => ({ id: subcategoryId, name }),
     online: async () => {
       const { data, error } = await supabase
@@ -315,31 +321,32 @@ export async function updateSubcategory(subcategoryId: string, name: string) {
   })
 }
 
-export async function deleteSubcategory(subcategoryId: string) {
-  try {
-    const { error } = await supabase
-      .from('closet_subcategories')
-      .delete()
-      .eq('id', subcategoryId)
+export async function deleteSubcategory(subcategoryId: string, categoryId?: string) {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Usuario no autenticado')
 
-    if (error) throw error
-    return true
-  } catch (err) {
-    if (!isOfflineError(err)) throw err
-
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) throw err
-
-    await enqueueOperation({
-      user_id: user.id,
-      table: 'closet_subcategories',
-      record_id: subcategoryId,
-      action: 'delete',
-      payload: { id: subcategoryId },
-    })
-    markNetworkFailure()
-    return true
-  }
+  const cacheKey = categoryId ? `closet_subcategories:${categoryId}` : undefined
+  return writeOnlineOrQueue({
+    userId: user.id,
+    table: 'closet_subcategories',
+    action: 'delete',
+    recordId: subcategoryId,
+    payload: { id: subcategoryId },
+    cacheKey,
+    updateCache: (cached) =>
+      Array.isArray(cached)
+        ? cached.filter((s: any) => s.id !== subcategoryId)
+        : cached,
+    fallback: () => true,
+    online: async () => {
+      const { error } = await supabase
+        .from('closet_subcategories')
+        .delete()
+        .eq('id', subcategoryId)
+      if (error) throw error
+      return true
+    },
+  })
 }
 
 // ===== Servicios de Items =====
@@ -367,42 +374,94 @@ export async function createItem(subcategoryId: string, name: string, imageUrl?:
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Usuario no autenticado')
 
-  const { data, error } = await supabase
-    .from('closet_items')
-    .insert({
-      subcategory_id: subcategoryId,
-      user_id: user.id,
-      name,
-      image_url: imageUrl || null,
-      cloudinary_public_id: cloudinaryPublicId || null,
-    })
-    .select()
-    .single()
+  const payload = {
+    subcategory_id: subcategoryId,
+    user_id: user.id,
+    name,
+    image_url: imageUrl || null,
+    cloudinary_public_id: cloudinaryPublicId || null,
+    created_at: new Date().toISOString(),
+  }
+  const cacheKey = `closet_items:${subcategoryId}`
 
-  if (error) throw error
-  return data
+  return writeOnlineOrQueue({
+    userId: user.id,
+    table: 'closet_items',
+    action: 'insert',
+    payload,
+    cacheKey,
+    updateCache: (cached, id) =>
+      Array.isArray(cached) ? [{ ...payload, id }, ...cached] : cached,
+    fallback: (id) => ({ ...payload, id }),
+    online: async () => {
+      const { data, error } = await supabase
+        .from('closet_items')
+        .insert(payload)
+        .select()
+        .single()
+      if (error) throw error
+      return data
+    },
+  })
 }
 
-export async function updateItem(itemId: string, updates: { name?: string; image_url?: string; cloudinary_public_id?: string }) {
-  const { data, error } = await supabase
-    .from('closet_items')
-    .update({ ...updates, updated_at: new Date().toISOString() })
-    .eq('id', itemId)
-    .select()
-    .single()
+export async function updateItem(
+  itemId: string,
+  updates: { name?: string; image_url?: string; cloudinary_public_id?: string },
+  subcategoryId?: string
+) {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Usuario no autenticado')
 
-  if (error) throw error
-  return data
+  const payload = { ...updates, updated_at: new Date().toISOString() }
+  const cacheKey = subcategoryId ? `closet_items:${subcategoryId}` : undefined
+
+  return writeOnlineOrQueue({
+    userId: user.id,
+    table: 'closet_items',
+    action: 'update',
+    recordId: itemId,
+    payload,
+    cacheKey,
+    updateCache: (cached) =>
+      Array.isArray(cached)
+        ? cached.map((i: any) => (i.id === itemId ? { ...i, ...payload } : i))
+        : cached,
+    fallback: () => ({ id: itemId, ...payload }),
+    online: async () => {
+      const { data, error } = await supabase
+        .from('closet_items')
+        .update(payload)
+        .eq('id', itemId)
+        .select()
+        .single()
+      if (error) throw error
+      return data
+    },
+  })
 }
 
-export async function deleteItem(itemId: string) {
-  const { error } = await supabase
-    .from('closet_items')
-    .delete()
-    .eq('id', itemId)
+export async function deleteItem(itemId: string, subcategoryId?: string) {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Usuario no autenticado')
 
-  if (error) throw error
-  return true
+  const cacheKey = subcategoryId ? `closet_items:${subcategoryId}` : undefined
+  return writeOnlineOrQueue({
+    userId: user.id,
+    table: 'closet_items',
+    action: 'delete',
+    recordId: itemId,
+    payload: { id: itemId },
+    cacheKey,
+    updateCache: (cached) =>
+      Array.isArray(cached) ? cached.filter((i: any) => i.id !== itemId) : cached,
+    fallback: () => true,
+    online: async () => {
+      const { error } = await supabase.from('closet_items').delete().eq('id', itemId)
+      if (error) throw error
+      return true
+    },
+  })
 }
 
 // ===== Servicios de Lista de Deseos (Wishlist) =====
@@ -607,12 +666,13 @@ export async function updateCalendarEvent(id: string, updates: Partial<{
   event_time: string | null
   event_type: string
   is_completed: boolean
-}>) {
+}>, eventDate?: string) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Usuario no autenticado')
 
   const payload = { ...updates, updated_at: new Date().toISOString() }
-  const cacheKey = updates.event_date ? monthCacheKey(updates.event_date) : undefined
+  const dateForCache = updates.event_date || eventDate
+  const cacheKey = dateForCache ? monthCacheKey(dateForCache) : undefined
 
   return writeOnlineOrQueue({
     userId: user.id,
@@ -976,7 +1036,15 @@ async function fetchRecipesRemote(filters?: {
 }
 
 export async function fetchRecipe(recipeId: string) {
-  return cachedRead(`recipe:${recipeId}`, () => fetchRecipeRemote(recipeId))
+  try {
+    return await cachedRead(`recipe:${recipeId}`, () => fetchRecipeRemote(recipeId))
+  } catch (err) {
+    // Sin conexión y sin copia individual: se busca en la lista de recetas guardada.
+    const cachedList = await readCache<Recipe[]>('recipes:{}')
+    const found = cachedList?.find((r) => r.id === recipeId)
+    if (found) return found
+    throw err
+  }
 }
 
 async function fetchRecipeRemote(recipeId: string) {
@@ -1013,7 +1081,7 @@ export async function createRecipe(recipe: RecipeCreateInput) {
     created_at: new Date().toISOString(),
   }
 
-  return writeOnlineOrQueue({
+  const created = await writeOnlineOrQueue({
     userId: user.id,
     table: 'recipes',
     action: 'insert',
@@ -1032,6 +1100,12 @@ export async function createRecipe(recipe: RecipeCreateInput) {
       return data as Recipe
     },
   })
+  try {
+    if (created?.id) await writeCache(`recipe:${created.id}`, created)
+  } catch {
+    // la caché es opcional
+  }
+  return created
 }
 
 export async function updateRecipe(recipeId: string, updates: RecipeUpdateInput) {
@@ -1040,7 +1114,7 @@ export async function updateRecipe(recipeId: string, updates: RecipeUpdateInput)
 
   const payload = { ...updates, updated_at: new Date().toISOString() }
 
-  return writeOnlineOrQueue({
+  const result = await writeOnlineOrQueue({
     userId: user.id,
     table: 'recipes',
     action: 'update',
@@ -1063,6 +1137,13 @@ export async function updateRecipe(recipeId: string, updates: RecipeUpdateInput)
       return data as Recipe
     },
   })
+  try {
+    const cachedOne = await readCache<Recipe>(`recipe:${recipeId}`)
+    if (cachedOne) await writeCache(`recipe:${recipeId}`, { ...cachedOne, ...payload })
+  } catch {
+    // la caché es opcional
+  }
+  return result
 }
 
 export async function deleteRecipe(recipeId: string) {
@@ -1100,38 +1181,55 @@ export async function cookRecipe(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Usuario no autenticado')
 
-  const { data, error } = await supabase
-    .from('recipe_logs')
-    .insert({
-      recipe_id: recipeId,
-      user_id: user.id,
-      cooked_date: log.cooked_date || new Date().toISOString().split('T')[0],
-      rating: log.rating ?? null,
-      notes: log.notes || null,
-    })
-    .select()
-    .single()
+  const payload = {
+    recipe_id: recipeId,
+    user_id: user.id,
+    cooked_date: log.cooked_date || new Date().toISOString().split('T')[0],
+    rating: log.rating ?? null,
+    notes: log.notes || null,
+    created_at: new Date().toISOString(),
+  }
 
-  if (error) throw error
-  return data as RecipeLog
+  return writeOnlineOrQueue({
+    userId: user.id,
+    table: 'recipe_logs',
+    action: 'insert',
+    payload,
+    cacheKey: 'recipe_logs:all',
+    updateCache: (cached, id) =>
+      Array.isArray(cached) ? [{ ...payload, id }, ...cached] : cached,
+    fallback: (id) => ({ ...payload, id }) as unknown as RecipeLog,
+    online: async () => {
+      const { data, error } = await supabase
+        .from('recipe_logs')
+        .insert(payload)
+        .select()
+        .single()
+      if (error) throw error
+      return data as RecipeLog
+    },
+  })
 }
 
 export async function fetchRecipeLogs(recipeId?: string) {
-  return cachedRead(`recipe_logs:${recipeId ?? 'all'}`, () => fetchRecipeLogsRemote(recipeId))
+  let all: unknown = []
+  try {
+    all = await cachedRead('recipe_logs:all', () => fetchRecipeLogsRemote())
+  } catch {
+    all = []
+  }
+  const list = Array.isArray(all) ? all : []
+  return recipeId ? list.filter((l) => l.recipe_id === recipeId) : list
 }
 
-async function fetchRecipeLogsRemote(recipeId?: string) {
+async function fetchRecipeLogsRemote() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return []
 
-  let query = supabase
+  const { data, error } = await supabase
     .from('recipe_logs')
     .select('*')
     .eq('user_id', user.id)
-
-  if (recipeId) query = query.eq('recipe_id', recipeId)
-
-  const { data, error } = await query
     .order('cooked_date', { ascending: false })
     .limit(50)
 

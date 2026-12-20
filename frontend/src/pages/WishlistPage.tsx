@@ -203,7 +203,7 @@ export default function WishlistPage() {
     })
     if (!ok) return
     try {
-      await trashAndDelete('wishlist_items', item.id)
+      await trashAndDelete('wishlist_items', item.id, item as unknown as Record<string, unknown>)
       await triggerHaptic()
       toast.success('Movido a la papelera')
       setItems((prev) => prev.filter((i) => i.id !== item.id))
@@ -412,6 +412,11 @@ export default function WishlistPage() {
                       </span>
                     )}
                   </div>
+                  {item.notes && (
+                    <p className="mt-1.5 whitespace-pre-line text-[10px] font-medium leading-relaxed text-slate-500 line-clamp-3 dark:text-slate-400">
+                      {item.notes}
+                    </p>
+                  )}
                 </div>
 
                 {/* Acciones Editar y Eliminar */}
@@ -534,6 +539,19 @@ export default function WishlistPage() {
                     <option value="Aseo">Aseo</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Descripción / Notas (opcional)
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Ej. Color negro, talla 42, dónde verlo..."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold outline-none focus:border-slate-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
               </div>
 
               <div>

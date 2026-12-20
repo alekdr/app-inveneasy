@@ -19,6 +19,7 @@ import {
 import { useAuthStore } from '../stores/authStore'
 import { supabase } from '../services/supabase'
 import { isOnline, getOfflineQueue, syncOfflineQueue, clearOfflineQueue } from '../services/offlineSync'
+import { readCache } from '../services/offline/query-cache'
 import { exportToCSV } from '../services/finances'
 import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
@@ -36,10 +37,7 @@ import { syncScheduledReminders } from '../services/notifications'
 import { Capacitor } from '@capacitor/core'
 import { exportEverythingZip } from '../services/exportAll'
 import {
-  emptyTrash,
-  getTrashDaysLeft,
   getTrashItems,
-  restoreTrashItem,
   type TrashItem,
 } from '../services/trash'
 import { ThemeSwitch } from '../components/ThemeSwitch'
@@ -108,8 +106,7 @@ export default function SettingsPage() {
   const [cameraPermission, setCameraPermission] = useState<string>('unknown')
 
   // ===== PAPELERA (30 días) =====
-  const [trashItems, setTrashItems] = useState<TrashItem[]>(() => getTrashItems())
-  const [restoringKey, setRestoringKey] = useState<string | null>(null)
+  const [trashItems] = useState<TrashItem[]>(() => getTrashItems())
   const [exportingAll, setExportingAll] = useState(false)
 
   // ===== OFFLINE =====
@@ -226,8 +223,9 @@ export default function SettingsPage() {
     triggerHaptic()
 
     const root = document.documentElement
-    // Quita transiciones un instante: cambiar de tema repinta toda la app.
-    root.classList.add('theme-switching')
+    // Transición suave de los colores del tema (solo los tokens, no todo el árbol).
+    root.classList.remove('theme-switching')
+    root.classList.add('theme-animating')
 
     const apply = () => {
       const isDark = newTheme === 'dark'
@@ -236,7 +234,7 @@ export default function SettingsPage() {
       document
         .querySelector('meta[name="theme-color"]')
         ?.setAttribute('content', isDark ? '#131319' : '#ffffff')
-      window.setTimeout(() => root.classList.remove('theme-switching'), 200)
+      window.setTimeout(() => root.classList.remove('theme-animating'), 780)
     }
 
     requestAnimationFrame(apply)
@@ -314,12 +312,21 @@ export default function SettingsPage() {
       await triggerHaptic()
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
-      const { data: txs, error } = await supabase
-        .from('financial_transactions')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('transaction_date', { ascending: false })
-      if (error) throw error
+      let txs: any[] | null = null
+      try {
+        const { data, error } = await supabase
+          .from('financial_transactions')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('transaction_date', { ascending: false })
+        if (error) throw error
+        txs = data
+      } catch (err) {
+        // Sin conexión: se exporta la copia local de finanzas.
+        const cached = await readCache<{ transactions?: any[] }>(`finances:${user.id}`)
+        if (cached?.transactions) txs = cached.transactions
+        else throw err
+      }
       if (!txs || txs.length === 0) {
         toast.info('No hay transacciones registradas para exportar')
         return
@@ -337,34 +344,6 @@ export default function SettingsPage() {
     } catch {
       toast.error('Error al exportar transacciones')
     }
-  }
-
-  // ===== PAPELERA =====
-  const handleRestoreTrash = async (key: string) => {
-    setRestoringKey(key)
-    try {
-      await triggerHaptic()
-      await restoreTrashItem(key)
-      setTrashItems(getTrashItems())
-      toast.success('Elemento restaurado')
-    } catch (err: any) {
-      toast.error(err?.message || 'No se pudo restaurar el elemento')
-    } finally {
-      setRestoringKey(null)
-    }
-  }
-
-  const handleEmptyTrash = async () => {
-    const ok = await confirmDialog({
-      title: 'Vaciar papelera',
-      message: '¿Borrar definitivamente todo lo que está en la papelera?',
-      confirmText: 'Vaciar',
-      danger: true,
-    })
-    if (!ok) return
-    emptyTrash()
-    setTrashItems([])
-    toast.info('Papelera vaciada')
   }
 
   // ===== EXPORTAR TODO (ZIP) =====
@@ -790,45 +769,11 @@ export default function SettingsPage() {
           Abrir papelera{trashItems.length > 0 ? ` (${trashItems.length})` : ''}
         </button>
 
-        {trashItems.length === 0 ? (
-          <p className="rounded-2xl bg-slate-50 px-3 py-3 text-[11px] font-medium text-slate-400 dark:bg-slate-800/40">
-            La papelera está vacía.
-          </p>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {trashItems.map((item) => {
-              const daysLeft = getTrashDaysLeft(item)
-              return (
-                <div
-                  key={item.key}
-                  className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3.5 py-3 dark:bg-slate-800/40"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-slate-800 dark:text-white">{item.label}</p>
-                    <p className="text-[10px] font-medium text-slate-400">
-                      {item.section} · {daysLeft === 0 ? 'se borra hoy' : `${daysLeft} día${daysLeft === 1 ? '' : 's'} restante${daysLeft === 1 ? '' : 's'}`}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleRestoreTrash(item.key)}
-                    disabled={restoringKey === item.key}
-                    className="shrink-0 rounded-xl border border-violet-200 bg-white px-3 py-1.5 text-[10px] font-bold text-violet-700 transition hover:bg-violet-50 disabled:opacity-60 dark:border-violet-800/60 dark:bg-slate-900 dark:text-violet-300"
-                  >
-                    {restoringKey === item.key ? 'Restaurando…' : 'Restaurar'}
-                  </button>
-                </div>
-              )
-            })}
-            <button
-              type="button"
-              onClick={handleEmptyTrash}
-              className="mt-1 rounded-2xl border border-rose-200 py-2.5 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:border-rose-900/40 dark:text-rose-400 dark:hover:bg-rose-950/20"
-            >
-              Vaciar papelera
-            </button>
-          </div>
-        )}
+        <p className="rounded-2xl bg-slate-50 px-3 py-3 text-[11px] font-medium text-slate-400 dark:bg-slate-800/40">
+          {trashItems.length === 0
+            ? 'La papelera está vacía.'
+            : `Tienes ${trashItems.length} elemento${trashItems.length === 1 ? '' : 's'}. Ábrela para verlos, restaurarlos o borrarlos.`}
+        </p>
       </div>
 
       {/* 6. SINCRONIZACIÓN */}

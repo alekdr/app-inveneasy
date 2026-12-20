@@ -5,8 +5,12 @@ import {
   IoCalendarOutline,
   IoCheckmarkCircleOutline,
   IoAddOutline,
+  IoPencilSharp,
+  IoTrashSharp,
+  IoCloseOutline,
 } from 'react-icons/io5'
 import { supabase } from '../services/supabase'
+import { confirmDialog } from '../stores/confirmStore'
 import { toast } from 'sonner'
 
 interface OutfitLog {
@@ -34,6 +38,8 @@ export default function ClosetInsights() {
     }
   })
   const [newOutfit, setNewOutfit] = useState('')
+  const [editingDate, setEditingDate] = useState<string | null>(null)
+  const [editingOutfit, setEditingOutfit] = useState('')
   const [colorStats, setColorStats] = useState(DEFAULT_COLORS)
 
   useEffect(() => {
@@ -89,15 +95,57 @@ export default function ClosetInsights() {
     toast.success('¡Prenda marcada como usada hoy!')
   }
 
+  const saveOutfits = (updated: OutfitLog[]) => {
+    setOutfits(updated)
+    try {
+      localStorage.setItem(OUTFIT_KEY, JSON.stringify(updated))
+    } catch {
+      // sin almacenamiento local: se mantiene en memoria
+    }
+  }
+
   const handleAddOutfit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!newOutfit.trim()) return
     const today = new Date().toISOString().split('T')[0]
     const updated = [{ date: today, outfit: newOutfit.trim() }, ...outfits.filter((o) => o.date !== today)].slice(0, 14)
-    setOutfits(updated)
-    localStorage.setItem(OUTFIT_KEY, JSON.stringify(updated))
+    saveOutfits(updated)
     setNewOutfit('')
+    setEditingDate(null)
+    setEditingOutfit('')
     toast.success('Outfit registrado en el calendario')
+  }
+
+  const startEditOutfit = (log: OutfitLog) => {
+    setEditingDate(log.date)
+    setEditingOutfit(log.outfit)
+  }
+
+  const cancelEditOutfit = () => {
+    setEditingDate(null)
+    setEditingOutfit('')
+  }
+
+  const handleSaveEditOutfit = (e: React.FormEvent, date: string) => {
+    e.preventDefault()
+    const text = editingOutfit.trim()
+    if (!text) return
+    saveOutfits(outfits.map((o) => (o.date === date ? { ...o, outfit: text } : o)))
+    cancelEditOutfit()
+    toast.success('Outfit actualizado')
+  }
+
+  const handleDeleteOutfit = async (log: OutfitLog) => {
+    const ok = await confirmDialog({
+      title: 'Eliminar outfit',
+      message: `¿Eliminar "${log.outfit}" del calendario?`,
+      confirmText: 'Eliminar',
+      danger: true,
+    })
+    if (!ok) return
+    saveOutfits(outfits.filter((o) => o.date !== log.date))
+    if (editingDate === log.date) cancelEditOutfit()
+    toast.info('Outfit eliminado del calendario')
   }
 
   const totalColors = colorStats.reduce((acc, c) => acc + c.count, 0) || 1
@@ -192,12 +240,71 @@ export default function ClosetInsights() {
         </form>
         {outfits.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            {outfits.slice(0, 4).map((o) => (
-              <div key={o.date} className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-                <span className="truncate font-medium text-[var(--text)]">{o.outfit}</span>
-                <span className="shrink-0 text-[10px]">{o.date}</span>
-              </div>
-            ))}
+            {outfits.map((o) =>
+              editingDate === o.date ? (
+                <form
+                  key={o.date}
+                  onSubmit={(e) => handleSaveEditOutfit(e, o.date)}
+                  className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface-muted)] p-2 sm:flex-row sm:items-center"
+                >
+                  <input
+                    type="text"
+                    value={editingOutfit}
+                    onChange={(e) => setEditingOutfit(e.target.value)}
+                    autoFocus
+                    placeholder="Describe el outfit..."
+                    className="min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text)] outline-none"
+                  />
+                  <div className="flex items-center justify-end gap-1.5">
+                    <span className="mr-auto text-[10px] text-[var(--text-muted)] sm:mr-1">{o.date}</span>
+                    <button
+                      type="button"
+                      onClick={cancelEditOutfit}
+                      className="rounded-xl border border-[var(--line)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--text-muted)]"
+                    >
+                      <IoCloseOutline size={14} className="inline" /> Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={!editingOutfit.trim()}
+                      className="rounded-xl bg-[var(--accent)] px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                    >
+                      Guardar
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div
+                  key={o.date}
+                  className="flex items-center justify-between gap-2 rounded-2xl px-1 py-1.5 text-xs text-[var(--text-muted)]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="whitespace-pre-line break-words font-medium text-[var(--text)]">{o.outfit}</p>
+                    <span className="text-[10px]">{o.date}</span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => startEditOutfit(o)}
+                      aria-label="Editar outfit"
+                      title="Editar outfit"
+                      className="rounded-xl p-2 text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--accent)]"
+                    >
+                      <IoPencilSharp size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteOutfit(o)}
+                      aria-label="Eliminar outfit"
+                      title="Eliminar outfit"
+                      className="rounded-xl p-2 text-[var(--text-muted)] transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+                    >
+                      <IoTrashSharp size={14} />
+                    </button>
+                  </div>
+                </div>
+              )
+            )}
           </div>
         )}
       </div>

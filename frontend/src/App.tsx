@@ -9,6 +9,7 @@ import { flushPendingDeletes } from './services/api'
 import { setSyncUser } from './services/offline'
 import { ensureDefaultCloset } from './services/defaultCloset'
 import { warmOfflineCache } from './services/offline/warm-cache'
+import { syncOfflineQueue } from './services/offlineSync'
 
 // Layout
 import AppLayout from './components/AppLayout'
@@ -60,6 +61,12 @@ function App() {
         await ensureDefaultCloset()
       } catch (err) {
         console.warn('No se pudieron crear las categorías por defecto:', err)
+      }
+      // Sube los cambios que quedaron pendientes de otra sesión sin conexión.
+      try {
+        await syncOfflineQueue()
+      } catch (err) {
+        console.warn('No se pudieron sincronizar los cambios pendientes:', err)
       }
       // Copia local de todas las secciones para poder usarlas sin conexión.
       await warmOfflineCache()

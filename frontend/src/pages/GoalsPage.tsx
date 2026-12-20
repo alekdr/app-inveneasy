@@ -363,7 +363,7 @@ export default function GoalsPage() {
 
     setSaving(true)
     try {
-      await trashAndDelete('goals', editingGoal.id)
+      await trashAndDelete('goals', editingGoal.id, editingGoal as unknown as Record<string, unknown>)
 
       toast.success('Meta movida a la papelera')
       setIsModalOpen(false)
@@ -533,7 +533,7 @@ export default function GoalsPage() {
                       <h4 className="truncate font-bold text-slate-900 dark:text-white">
                         {goal.title}
                       </h4>
-                      <p className="truncate text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                      <p className="whitespace-pre-line text-[11px] font-medium leading-relaxed text-slate-400 line-clamp-3 dark:text-slate-500">
                         {goal.description || 'Sin descripción'}
                       </p>
                     </div>

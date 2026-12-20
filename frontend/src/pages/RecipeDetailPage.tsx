@@ -109,7 +109,7 @@ export default function RecipeDetailPage() {
     })
     if (!ok) return
     try {
-      await trashAndDelete('recipes', recipe.id)
+      await trashAndDelete('recipes', recipe.id, recipe as unknown as Record<string, unknown>)
       await triggerHaptic()
       toast.success('Receta movida a la papelera')
       navigate('/recipes')
@@ -403,7 +403,7 @@ export default function RecipeDetailPage() {
                     })}
                   </p>
                   {log.notes && (
-                    <p className="truncate text-[11px] font-medium text-slate-400">{log.notes}</p>
+                    <p className="whitespace-pre-line text-[11px] font-medium leading-relaxed text-slate-400 line-clamp-3">{log.notes}</p>
                   )}
                 </div>
                 {log.rating ? (

@@ -18,7 +18,7 @@ import {
 import { supabase } from '../services/supabase'
 import { trashAndDelete } from '../services/trash'
 import { cachedRead, readCache, writeCache } from '../services/offline/query-cache'
-import { isOnline, addToOfflineQueue } from '../services/offlineSync'
+import { writeOnlineOrQueue } from '../services/offline/write'
 import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
 import CustomDatePicker from '../components/CustomDatePicker'
@@ -116,6 +116,7 @@ export default function FinancesPage() {
   const [isSavingModalOpen, setIsSavingModalOpen] = useState(false)
   const [savingAmount, setSavingAmount] = useState('')
   const [savingType, setSavingType] = useState<'digital' | 'efectivo'>('digital')
+  const [savingNotes, setSavingNotes] = useState('')
 
   const [isDebtModalOpen, setIsDebtModalOpen] = useState(false)
   const [debtCreditor, setDebtCreditor] = useState('')
@@ -259,6 +260,18 @@ export default function FinancesPage() {
     toast.success('Cierre mensual generado con éxito')
   }
 
+  // Mantiene al día la copia del panel (Dashboard) cuando cambian las transacciones.
+  const patchDashboardTransactions = async (uid: string, apply: (list: any[]) => any[]) => {
+    try {
+      const key = `dashboard:transactions:${uid}`
+      const cached = await readCache<any[]>(key)
+      if (Array.isArray(cached)) await writeCache(key, apply(cached))
+      else await writeCache(key, apply([]))
+    } catch {
+      // la caché es opcional
+    }
+  }
+
   // ── Handlers Guardado ───────────────────────────────────────────────────
   const handleSaveTransaction = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -268,21 +281,48 @@ export default function FinancesPage() {
       if (!user) return
       await triggerHaptic()
       const rawValue = parseCOP(transAmount)
+      const cacheKey = `finances:${user.id}`
       if (editingTransactionId) {
-        const { error } = await supabase
-          .from('financial_transactions')
-          .update({
-            type: transType,
-            amount: rawValue,
-            category: transCategory,
-            description: transDesc || null,
-            transaction_date: transDate,
-          })
-          .eq('id', editingTransactionId)
-        if (error) throw error
-      } else {
+        const transId = editingTransactionId
         const payload = {
-          id: crypto.randomUUID(),
+          type: transType,
+          amount: rawValue,
+          category: transCategory,
+          description: transDesc || null,
+          transaction_date: transDate,
+        }
+        await writeOnlineOrQueue<unknown>({
+          userId: user.id,
+          table: 'financial_transactions',
+          action: 'update',
+          recordId: transId,
+          payload,
+          cacheKey,
+          updateCache: (cached) =>
+            cached && Array.isArray(cached.transactions)
+              ? {
+                  ...cached,
+                  transactions: cached.transactions.map((t: any) =>
+                    t.id === transId ? { ...t, ...payload } : t
+                  ),
+                }
+              : cached,
+          fallback: () => ({ id: transId, ...payload }),
+          online: async () => {
+            const { error } = await supabase
+              .from('financial_transactions')
+              .update(payload)
+              .eq('id', transId)
+            if (error) throw error
+            return true
+          },
+        })
+        await patchDashboardTransactions(user.id, (list) =>
+          list.map((t) => (t.id === transId ? { ...t, ...payload } : t))
+        )
+      } else {
+        let newId = ''
+        const payload = {
           user_id: user.id,
           type: transType,
           amount: rawValue,
@@ -290,28 +330,32 @@ export default function FinancesPage() {
           description: transDesc || null,
           transaction_date: transDate,
         }
-
-        if (!isOnline()) {
-          // Sin conexión: se guarda en la cola y se muestra al instante.
-          await addToOfflineQueue({
-            table: 'financial_transactions',
-            action: 'insert',
-            payload,
-          })
-          const cached = await readCache<{ transactions: FinancialTransaction[] }>(
-            `finances:${user.id}`
-          )
-          if (cached) {
-            await writeCache(`finances:${user.id}`, {
-              ...cached,
-              transactions: [payload, ...cached.transactions],
-            })
-          }
-          toast.info('Sin conexión: el movimiento se sincronizará al volver internet')
-        } else {
-          const { error } = await supabase.from('financial_transactions').insert(payload)
-          if (error) throw error
-        }
+        await writeOnlineOrQueue<unknown>({
+          userId: user.id,
+          table: 'financial_transactions',
+          action: 'insert',
+          payload,
+          cacheKey,
+          updateCache: (cached, id) => {
+            newId = id
+            return cached && Array.isArray(cached.transactions)
+              ? { ...cached, transactions: [{ ...payload, id }, ...cached.transactions] }
+              : cached
+          },
+          fallback: (id) => {
+            newId = id
+            return { ...payload, id }
+          },
+          online: async () => {
+            const { error } = await supabase.from('financial_transactions').insert(payload)
+            if (error) throw error
+            return true
+          },
+        })
+        await patchDashboardTransactions(user.id, (list) => [
+          ...list,
+          { ...payload, id: newId || `pending-${Date.now()}` },
+        ])
       }
       setIsTransModalOpen(false)
       setEditingTransactionId(null)
@@ -343,7 +387,8 @@ export default function FinancesPage() {
     if (!ok) return
     try {
       await triggerHaptic()
-      await trashAndDelete('financial_transactions', id)
+      const row = transactions.find((t) => t.id === id)
+      await trashAndDelete('financial_transactions', id, row as unknown as Record<string, unknown>)
       await loadData()
       toast.success('Movimiento movido a la papelera')
     } catch (err: any) {
@@ -438,12 +483,29 @@ export default function FinancesPage() {
       if (!user) return
       await triggerHaptic()
       const rawPrice = shopPrice ? parseCOP(shopPrice) : 0
-      const { error } = await supabase.from('shopping_items').insert({
+      const payload = {
         user_id: user.id,
         name: shopName.trim(),
         estimated_price: rawPrice,
+        is_purchased: false,
+      }
+      await writeOnlineOrQueue<unknown>({
+        userId: user.id,
+        table: 'shopping_items',
+        action: 'insert',
+        payload,
+        cacheKey: `finances:${user.id}`,
+        updateCache: (cached, id) =>
+          cached && Array.isArray(cached.shopping)
+            ? { ...cached, shopping: [{ ...payload, id }, ...cached.shopping] }
+            : cached,
+        fallback: (id) => ({ ...payload, id }),
+        online: async () => {
+          const { error } = await supabase.from('shopping_items').insert(payload)
+          if (error) throw error
+          return true
+        },
       })
-      if (error) throw error
       setIsShopModalOpen(false)
       setShopName('')
       setShopPrice('')
@@ -457,15 +519,39 @@ export default function FinancesPage() {
   const handleToggleShopItem = async (item: ShoppingItem) => {
     try {
       await triggerHaptic()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
       const nextStatus = !item.is_purchased
-      const { error } = await supabase
-        .from('shopping_items')
-        .update({
-          is_purchased: nextStatus,
-          purchased_date: nextStatus ? todayStr : null,
-        })
-        .eq('id', item.id)
-      if (error) throw error
+      const payload = {
+        is_purchased: nextStatus,
+        purchased_date: nextStatus ? todayStr : null,
+      }
+      await writeOnlineOrQueue<unknown>({
+        userId: user.id,
+        table: 'shopping_items',
+        action: 'update',
+        recordId: item.id,
+        payload,
+        cacheKey: `finances:${user.id}`,
+        updateCache: (cached) =>
+          cached && Array.isArray(cached.shopping)
+            ? {
+                ...cached,
+                shopping: cached.shopping.map((i: any) =>
+                  i.id === item.id ? { ...i, ...payload } : i
+                ),
+              }
+            : cached,
+        fallback: () => ({ id: item.id, ...payload }),
+        online: async () => {
+          const { error } = await supabase
+            .from('shopping_items')
+            .update(payload)
+            .eq('id', item.id)
+          if (error) throw error
+          return true
+        },
+      })
       setShoppingItems(prev => prev.map(i => (i.id === item.id ? { ...i, is_purchased: nextStatus } : i)))
     } catch (err: any) {
       toast.error(err.message || 'Error al actualizar')
@@ -480,14 +566,33 @@ export default function FinancesPage() {
       if (!user) return
       await triggerHaptic()
       const rawSaving = parseCOP(savingAmount)
-      const { error } = await supabase.from('savings').insert({
+      const payload = {
         user_id: user.id,
         amount: rawSaving,
         saving_type: savingType,
+        saving_date: todayStr,
+        notes: savingNotes.trim() || null,
+      }
+      await writeOnlineOrQueue<unknown>({
+        userId: user.id,
+        table: 'savings',
+        action: 'insert',
+        payload,
+        cacheKey: `finances:${user.id}`,
+        updateCache: (cached, id) =>
+          cached && Array.isArray(cached.savings)
+            ? { ...cached, savings: [{ ...payload, id }, ...cached.savings] }
+            : cached,
+        fallback: (id) => ({ ...payload, id }),
+        online: async () => {
+          const { error } = await supabase.from('savings').insert(payload)
+          if (error) throw error
+          return true
+        },
       })
-      if (error) throw error
       setIsSavingModalOpen(false)
       setSavingAmount('')
+      setSavingNotes('')
       await loadData()
       toast.success('Ahorro registrado')
     } catch (err: any) {
@@ -503,15 +608,31 @@ export default function FinancesPage() {
       if (!user) return
       await triggerHaptic()
       const rawDebt = parseCOP(debtAmount)
-      const { error } = await supabase.from('debts').insert({
+      const payload = {
         user_id: user.id,
         creditor: debtCreditor.trim(),
         amount: rawDebt,
         due_date: debtDate || null,
         note: debtNote || null,
         paid: false,
+      }
+      await writeOnlineOrQueue<unknown>({
+        userId: user.id,
+        table: 'debts',
+        action: 'insert',
+        payload,
+        cacheKey: `finances:${user.id}`,
+        updateCache: (cached, id) =>
+          cached && Array.isArray(cached.debts)
+            ? { ...cached, debts: [{ ...payload, id }, ...cached.debts] }
+            : cached,
+        fallback: (id) => ({ ...payload, id }),
+        online: async () => {
+          const { error } = await supabase.from('debts').insert(payload)
+          if (error) throw error
+          return true
+        },
       })
-      if (error) throw error
       setIsDebtModalOpen(false)
       setDebtCreditor('')
       setDebtAmount('')
@@ -527,9 +648,31 @@ export default function FinancesPage() {
   const handleToggleDebt = async (debt: Debt) => {
     try {
       await triggerHaptic()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
       const next = !debt.paid
-      const { error } = await supabase.from('debts').update({ paid: next }).eq('id', debt.id)
-      if (error) throw error
+      const payload = { paid: next }
+      await writeOnlineOrQueue<unknown>({
+        userId: user.id,
+        table: 'debts',
+        action: 'update',
+        recordId: debt.id,
+        payload,
+        cacheKey: `finances:${user.id}`,
+        updateCache: (cached) =>
+          cached && Array.isArray(cached.debts)
+            ? {
+                ...cached,
+                debts: cached.debts.map((d: any) => (d.id === debt.id ? { ...d, ...payload } : d)),
+              }
+            : cached,
+        fallback: () => ({ id: debt.id, ...payload }),
+        online: async () => {
+          const { error } = await supabase.from('debts').update(payload).eq('id', debt.id)
+          if (error) throw error
+          return true
+        },
+      })
       setDebts(prev => prev.map(d => (d.id === debt.id ? { ...d, paid: next } : d)))
       toast.success(next ? '¡Deuda marcada como pagada!' : 'Deuda marcada como pendiente')
     } catch (err: any) {
@@ -547,7 +690,8 @@ export default function FinancesPage() {
     if (!ok) return
     try {
       await triggerHaptic()
-      await trashAndDelete('debts', id)
+      const row = debts.find((d) => d.id === id)
+      await trashAndDelete('debts', id, row as unknown as Record<string, unknown>)
       setDebts(prev => prev.filter(d => d.id !== id))
       toast.success('Deuda movida a la papelera')
     } catch (err: any) {
@@ -1297,11 +1441,16 @@ export default function FinancesPage() {
                 key={s.id}
                 className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
               >
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs font-bold text-slate-900 dark:text-white">+{display(Number(s.amount))}</p>
                   <p className="text-[11px] text-slate-400 capitalize">
                     {s.saving_type} • {s.saving_date}
                   </p>
+                  {s.notes && (
+                    <p className="mt-1 whitespace-pre-line text-[11px] font-medium text-slate-500 dark:text-slate-300">
+                      {s.notes}
+                    </p>
+                  )}
                 </div>
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e9e5f5] text-[#5a48ab]">
                   <PiggyBank size={18} />
@@ -1725,6 +1874,18 @@ export default function FinancesPage() {
                   <option value="digital">Digital (Banco / Billetera)</option>
                   <option value="efectivo">Efectivo</option>
                 </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Descripción / Notas (opcional)
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Ej. Ahorro para el viaje, fondo de emergencia..."
+                  value={savingNotes}
+                  onChange={e => setSavingNotes(e.target.value)}
+                  className="w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold outline-none focus:border-slate-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
               </div>
               <div className="flex gap-2 pt-2">
                 <button

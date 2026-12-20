@@ -84,7 +84,7 @@ export default function SubcategoriesPage() {
     setSaving(true)
     try {
       if (editingSub) {
-        await updateSubcategory(editingSub.id, subName.trim())
+        await updateSubcategory(editingSub.id, subName.trim(), categoryId)
         toast.success('Subcategoría actualizada')
       } else {
         await createSubcategory(categoryId, subName.trim())
@@ -111,7 +111,7 @@ export default function SubcategoriesPage() {
     if (!ok) return
 
     try {
-      await deleteSubcategory(sub.id)
+      await deleteSubcategory(sub.id, categoryId)
       await triggerHaptic()
       toast.success('Subcategoría eliminada')
       setSubcategories(subcategories.filter((s) => s.id !== sub.id))

@@ -165,7 +165,7 @@ export default function CalendarPage() {
     try {
       await triggerHaptic()
       const nextStatus = !event.is_completed
-      await updateCalendarEvent(event.id, { is_completed: nextStatus })
+      await updateCalendarEvent(event.id, { is_completed: nextStatus }, event.event_date)
       setEvents((prev) =>
         prev.map((e) => (e.id === event.id ? { ...e, is_completed: nextStatus } : e))
       )
@@ -184,7 +184,8 @@ export default function CalendarPage() {
     })
     if (!ok) return
     try {
-      await trashAndDelete('calendar_events', id)
+      const row = events.find((e) => e.id === id)
+      await trashAndDelete('calendar_events', id, row as unknown as Record<string, unknown>)
       await triggerHaptic()
       toast.success('Evento movido a la papelera')
       setEvents((prev) => prev.filter((e) => e.id !== id))

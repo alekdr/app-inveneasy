@@ -19,7 +19,8 @@ import {
 } from 'react-icons/io5'
 import Sheet from './Sheet'
 import { supabase } from '../services/supabase'
-import { isOnline, addToOfflineQueue } from '../services/offlineSync'
+import { writeOnlineOrQueue } from '../services/offline/write'
+import { readCache, writeCache } from '../services/offline/query-cache'
 import { triggerHaptic } from '../services/capacitor'
 import { toast } from 'sonner'
 
@@ -111,14 +112,41 @@ export default function BottomTabBar() {
         transaction_date: todayStr,
       }
 
-      if (!isOnline()) {
-        addToOfflineQueue({ table: 'financial_transactions', action: 'insert', payload })
-        toast.success('Guardado en el dispositivo · se sincronizará al conectar')
-      } else {
-        const { error } = await supabase.from('financial_transactions').insert(payload)
-        if (error) throw error
-        toast.success(type === 'expense' ? 'Gasto registrado' : 'Ingreso registrado')
+      let createdId = ''
+      await writeOnlineOrQueue<unknown>({
+        userId: user.id,
+        table: 'financial_transactions',
+        action: 'insert',
+        payload,
+        cacheKey: `finances:${user.id}`,
+        updateCache: (cached, id) => {
+          createdId = id
+          return cached && Array.isArray(cached.transactions)
+            ? { ...cached, transactions: [{ ...payload, id }, ...cached.transactions] }
+            : cached
+        },
+        fallback: (id) => {
+          createdId = id
+          return { ...payload, id }
+        },
+        online: async () => {
+          const { error } = await supabase.from('financial_transactions').insert(payload)
+          if (error) throw error
+          return true
+        },
+      })
+      try {
+        const key = `dashboard:transactions:${user.id}`
+        const cached = await readCache<any[]>(key)
+        const list = Array.isArray(cached) ? cached : []
+        await writeCache(key, [
+          ...list,
+          { ...payload, id: createdId || `pending-${Date.now()}` },
+        ])
+      } catch {
+        // la caché es opcional
       }
+      toast.success(type === 'expense' ? 'Gasto registrado' : 'Ingreso registrado')
 
       setAmount('')
       setDescription('')

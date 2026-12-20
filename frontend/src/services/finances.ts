@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { writeOnlineOrQueue } from './offline/write'
 
 export interface CategoryBudget {
   id?: string
@@ -60,31 +61,64 @@ export async function saveCategoryBudget(category: string, monthlyLimit: number)
   localList.push(newBudget)
   localStorage.setItem(LOCAL_BUDGETS_KEY, JSON.stringify(localList))
 
-  try {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user) {
-      await supabase.from('category_budgets').upsert(
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return
+
+  await writeOnlineOrQueue({
+    userId: user.id,
+    table: 'category_budgets',
+    action: 'upsert',
+    payload: { user_id: user.id, category, monthly_limit: monthlyLimit },
+    options: { onConflict: 'user_id,category' },
+    cacheKey: `finances:${user.id}`,
+    updateCache: (cached) => {
+      if (!cached || !Array.isArray(cached.budgets)) return cached
+      const others = cached.budgets.filter(
+        (b: any) => String(b.category).toLowerCase() !== category.toLowerCase()
+      )
+      return { ...cached, budgets: [...others, { category, monthly_limit: monthlyLimit }] }
+    },
+    fallback: () => true,
+    online: async () => {
+      const { error } = await supabase.from('category_budgets').upsert(
         { user_id: user.id, category, monthly_limit: monthlyLimit },
         { onConflict: 'user_id, category' }
       )
-    }
-  } catch (err) {
-    console.warn('No se pudo guardar presupuesto en Supabase, guardado localmente:', err)
-  }
+      if (error) throw error
+      return true
+    },
+  })
 }
 
 export async function deleteCategoryBudget(category: string): Promise<void> {
   const localList = getLocalBudgets().filter(b => b.category.toLowerCase() !== category.toLowerCase())
   localStorage.setItem(LOCAL_BUDGETS_KEY, JSON.stringify(localList))
 
-  try {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user) {
-      await supabase.from('category_budgets').delete().eq('user_id', user.id).eq('category', category)
-    }
-  } catch (err) {
-    console.warn('Error eliminando presupuesto en Supabase:', err)
-  }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return
+
+  await writeOnlineOrQueue({
+    userId: user.id,
+    table: 'category_budgets',
+    action: 'delete',
+    payload: { user_id: user.id, category },
+    cacheKey: `finances:${user.id}`,
+    updateCache: (cached) =>
+      cached && Array.isArray(cached.budgets)
+        ? {
+            ...cached,
+            budgets: cached.budgets.filter(
+              (b: any) => String(b.category).toLowerCase() !== category.toLowerCase()
+            ),
+          }
+        : cached,
+    fallback: () => true,
+    online: async () => {
+      const { error } = await supabase.from('category_budgets').delete().eq('user_id', user.id).eq('category', category)
+      if (error) throw error
+      return true
+    },
+  })
 }
 
 // ── Gastos Fijos Recurrentes ───────────────────────────────────────────────
@@ -128,35 +162,63 @@ export async function saveFixedExpense(expense: Omit<FixedExpense, 'id'>): Promi
   const localList = [...getLocalFixedExpenses(), newExp]
   localStorage.setItem(LOCAL_FIXED_KEY, JSON.stringify(localList))
 
-  try {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user) {
-      await supabase.from('fixed_expenses').insert({
-        user_id: user.id,
-        title: expense.title,
-        amount: expense.amount,
-        category: expense.category,
-        due_day: expense.due_day,
-        is_active: expense.is_active,
-      })
-    }
-  } catch (err) {
-    console.warn('Guardado en Supabase falló, guardado local:', err)
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return
+
+  const payload = {
+    id,
+    user_id: user.id,
+    title: expense.title,
+    amount: expense.amount,
+    category: expense.category,
+    due_day: expense.due_day,
+    is_active: expense.is_active,
   }
+  await writeOnlineOrQueue({
+    userId: user.id,
+    table: 'fixed_expenses',
+    action: 'insert',
+    payload,
+    recordId: id,
+    cacheKey: `finances:${user.id}`,
+    updateCache: (cached, recordId) =>
+      cached && Array.isArray(cached.fixed)
+        ? { ...cached, fixed: [...cached.fixed, { ...expense, id: recordId }] }
+        : cached,
+    fallback: () => true,
+    online: async () => {
+      const { error } = await supabase.from('fixed_expenses').insert(payload)
+      if (error) throw error
+      return true
+    },
+  })
 }
 
 export async function deleteFixedExpense(id: string): Promise<void> {
   const localList = getLocalFixedExpenses().filter(e => e.id !== id)
   localStorage.setItem(LOCAL_FIXED_KEY, JSON.stringify(localList))
 
-  try {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user) {
-      await supabase.from('fixed_expenses').delete().eq('id', id).eq('user_id', user.id)
-    }
-  } catch (err) {
-    console.warn('Error eliminando gasto fijo en Supabase:', err)
-  }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return
+
+  await writeOnlineOrQueue({
+    userId: user.id,
+    table: 'fixed_expenses',
+    action: 'delete',
+    recordId: id,
+    payload: { id },
+    cacheKey: `finances:${user.id}`,
+    updateCache: (cached) =>
+      cached && Array.isArray(cached.fixed)
+        ? { ...cached, fixed: cached.fixed.filter((e: any) => e.id !== id) }
+        : cached,
+    fallback: () => true,
+    online: async () => {
+      const { error } = await supabase.from('fixed_expenses').delete().eq('id', id).eq('user_id', user.id)
+      if (error) throw error
+      return true
+    },
+  })
 }
 
 // ── Exportación a Excel / CSV ──────────────────────────────────────────────
