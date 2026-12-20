@@ -10,6 +10,7 @@ import { setSyncUser } from './services/offline'
 import { ensureDefaultCloset } from './services/defaultCloset'
 import { warmOfflineCache } from './services/offline/warm-cache'
 import { syncOfflineQueue } from './services/offlineSync'
+import { updateHomeWidget } from './services/homeWidget'
 
 // Layout
 import AppLayout from './components/AppLayout'
@@ -34,6 +35,7 @@ import RecipeDetailPage from './pages/RecipeDetailPage'
 import RecipeFormPage from './pages/RecipeFormPage'
 import SettingsPage from './pages/SettingsPage'
 import TrashPage from './pages/TrashPage'
+import StatsPage from './pages/StatsPage'
 
 function App() {
   const initialize = useAuthStore((s) => s.initialize)
@@ -70,8 +72,25 @@ function App() {
       }
       // Copia local de todas las secciones para poder usarlas sin conexión.
       await warmOfflineCache()
+      // Actualiza el widget de Android con el resumen de hoy.
+      await updateHomeWidget()
     }
     run()
+
+    const refreshWidget = () => {
+      void updateHomeWidget()
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshWidget()
+    }
+    window.addEventListener('inven_transaction_created', refreshWidget)
+    window.addEventListener('inven_widget_refresh', refreshWidget)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('inven_transaction_created', refreshWidget)
+      window.removeEventListener('inven_widget_refresh', refreshWidget)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [user])
 
   return (
@@ -88,6 +107,7 @@ function App() {
             {/* App principal (con layout + tab bar). Sin sesión no se entra. */}
             <Route element={user ? <AppLayout /> : <Navigate to="/auth" replace />}>
               <Route path="/" element={<DashboardPage />} />
+              <Route path="/stats" element={<StatsPage />} />
 
               {/* Flujo Armario */}
               <Route path="/closet" element={<ClosetPage />} />

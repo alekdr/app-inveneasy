@@ -15,6 +15,7 @@ import {
   IoEyeOffOutline,
   IoArrowUpOutline,
   IoArrowDownOutline,
+  IoStatsChartOutline,
 } from 'react-icons/io5'
 import { supabase } from '../services/supabase'
 import { fetchHabits } from '../services/supabase'
@@ -24,9 +25,11 @@ import WeeklyWrapCard from '../components/WeeklyWrapCard'
 import { SkeletonLoader } from '../components/SkeletonLoader'
 import { useAuthStore } from '../stores/authStore'
 import { cachedRead } from '../services/offline/query-cache'
+import { updateHomeWidget } from '../services/homeWidget'
 import type { HabitWithProgress, FinancialTransaction } from '../types'
 
 const spaces = [
+  { name: 'Estadísticas', description: 'Gastos, hábitos y prendas', path: '/stats', tag: 'Resumen', icon: <IoStatsChartOutline size={21} /> },
   { name: 'Armario', description: 'Prendas, calzado y accesorios', path: '/closet', tag: 'Colección', icon: <IoShirtOutline size={21} /> },
   { name: 'Rutinas', description: 'Tu día, paso a paso', path: '/routines', tag: 'Diario', icon: <IoCheckboxOutline size={21} /> },
   { name: 'Finanzas', description: 'Ingresos, gastos y presupuestos', path: '/finances', tag: 'Orden', icon: <IoWalletOutline size={21} /> },
@@ -129,6 +132,7 @@ export default function DashboardPage() {
         // La UI muestra el estado vacío / sin conexión en lugar de cifras falsas
       } finally {
         if (active) setLoading(false)
+        void updateHomeWidget()
       }
     }
     loadTodayStats()

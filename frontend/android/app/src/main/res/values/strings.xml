@@ -4,4 +4,9 @@
     <string name="title_activity_main">InvenEasy</string>
     <string name="package_name">com.inven.easy</string>
     <string name="custom_url_scheme">com.inven.easy</string>
+    <string name="widget_description">Resumen del día: hábitos, tareas y gastos</string>
+    <string name="widget_subtitle">RESUMEN DE HOY</string>
+    <string name="widget_habits_label">Hábitos</string>
+    <string name="widget_tasks_label">Tareas pendientes</string>
+    <string name="widget_expense_label">Gastos de hoy</string>
 </resources>

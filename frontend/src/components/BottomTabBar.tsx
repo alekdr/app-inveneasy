@@ -16,6 +16,7 @@ import {
   IoArrowForward,
   IoArrowDownOutline,
   IoArrowUpOutline,
+  IoStatsChartOutline,
 } from 'react-icons/io5'
 import Sheet from './Sheet'
 import { supabase } from '../services/supabase'
@@ -25,6 +26,7 @@ import { triggerHaptic } from '../services/capacitor'
 import { toast } from 'sonner'
 
 const moreItems = [
+  { path: '/stats', label: 'Estadísticas', hint: 'Gráficos y constancia', icon: <IoStatsChartOutline size={19} /> },
   { path: '/routines', label: 'Rutinas', hint: 'Tu día, paso a paso', icon: <IoCheckboxOutline size={19} /> },
   { path: '/habits', label: 'Hábitos', hint: 'Rachas y constancia', icon: <IoFlameOutline size={19} /> },
   { path: '/calendar', label: 'Calendario', hint: 'Agenda y recordatorios', icon: <IoCalendarOutline size={19} /> },

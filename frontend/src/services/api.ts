@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { supabase } from './supabase'
 import { getCachedUserId } from './offline/user-scope'
+import { compressImage } from './imageCompression'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
@@ -113,15 +114,18 @@ export async function uploadImage(
   image_url: string
   public_id: string
 }> {
+  // Comprime la foto antes de enviarla para ahorrar datos y espacio.
+  const prepared = await compressImage(file)
+
   if (CLOUD_NAME && UPLOAD_PRESET) {
     try {
-      return await uploadToCloudinaryUnsigned(file, section)
+      return await uploadToCloudinaryUnsigned(prepared, section)
     } catch (err) {
       console.warn('Subida directa a Cloudinary falló, intentando vía backend...', err)
     }
   }
 
-  return uploadViaBackend(file, section)
+  return uploadViaBackend(prepared, section)
 }
 
 const PENDING_DELETES_KEY = 'inveneasy:pending-deletes'

@@ -13,6 +13,7 @@ import {
   IoSettingsOutline,
   IoSearchOutline,
   IoRestaurantOutline,
+  IoStatsChartOutline,
 } from 'react-icons/io5'
 import BottomTabBar from './BottomTabBar'
 import SpotlightSearch from './SpotlightSearch'
@@ -28,6 +29,7 @@ import { useState, useEffect } from 'react'
 
 const navItems = [
   { path: '/', label: 'Inicio', icon: <IoGridOutline size={18} /> },
+  { path: '/stats', label: 'Estadísticas', icon: <IoStatsChartOutline size={18} /> },
   { path: '/closet', label: 'Armario', icon: <IoShirtOutline size={18} /> },
   { path: '/routines', label: 'Rutinas', icon: <IoCheckboxOutline size={18} /> },
   { path: '/finances', label: 'Finanzas', icon: <IoWalletOutline size={18} /> },

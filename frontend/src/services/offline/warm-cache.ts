@@ -44,6 +44,30 @@ export async function warmOfflineCache(): Promise<void> {
     () => fetchRecipesStats(),
     () => fetchCalendarEvents(firstDay, lastDay),
     async () => {
+      // Logs de hábitos de los últimos 30 días (para Estadísticas).
+      const since = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)
+      const sinceStr = `${since.getFullYear()}-${String(since.getMonth() + 1).padStart(2, '0')}-${String(since.getDate()).padStart(2, '0')}`
+      const { data, error } = await supabase
+        .from('habit_logs')
+        .select('habit_id, log_date, status')
+        .eq('user_id', user.id)
+        .gte('log_date', sinceStr)
+        .lte('log_date', today)
+      if (error) throw error
+      await writeCache(`habit_logs:30d:${today}`, data ?? [])
+    },
+    async () => {
+      // Prendas con uso más reciente (para Estadísticas).
+      const { data, error } = await supabase
+        .from('closet_items')
+        .select('id, name, image_url, updated_at, created_at')
+        .eq('user_id', user.id)
+        .order('updated_at', { ascending: false })
+        .limit(8)
+      if (error) throw error
+      await writeCache(`closet_items:recent:${user.id}`, data ?? [])
+    },
+    async () => {
       // Finanzas: una sola copia con sus seis listas.
       const [trans, shops, savs, dbs, budgets, fixed] = await Promise.all([
         supabase
