@@ -114,6 +114,7 @@ export default function FinancesPage() {
   const [shopPrice, setShopPrice] = useState('')
 
   const [isSavingModalOpen, setIsSavingModalOpen] = useState(false)
+  const [editingSavingId, setEditingSavingId] = useState<string | null>(null)
   const [savingAmount, setSavingAmount] = useState('')
   const [savingType, setSavingType] = useState<'digital' | 'efectivo'>('digital')
   const [savingNotes, setSavingNotes] = useState('')
@@ -568,37 +569,119 @@ export default function FinancesPage() {
       if (!user) return
       await triggerHaptic()
       const rawSaving = parseCOP(savingAmount)
-      const payload = {
-        user_id: user.id,
-        amount: rawSaving,
-        saving_type: savingType,
-        saving_date: todayStr,
-        notes: savingNotes.trim() || null,
+      if (editingSavingId) {
+        const savingId = editingSavingId
+        const payload = {
+          amount: rawSaving,
+          saving_type: savingType,
+          notes: savingNotes.trim() || null,
+        }
+        await writeOnlineOrQueue<unknown>({
+          userId: user.id,
+          table: 'savings',
+          action: 'update',
+          recordId: savingId,
+          payload,
+          cacheKey: `finances:${user.id}`,
+          updateCache: (cached) =>
+            cached && Array.isArray(cached.savings)
+              ? {
+                  ...cached,
+                  savings: cached.savings.map((s: any) =>
+                    s.id === savingId ? { ...s, ...payload } : s
+                  ),
+                }
+              : cached,
+          fallback: () => ({ id: savingId, ...payload }),
+          online: async () => {
+            const { error } = await supabase
+              .from('savings')
+              .update(payload)
+              .eq('id', savingId)
+            if (error) throw error
+            return true
+          },
+        })
+      } else {
+        const payload = {
+          user_id: user.id,
+          amount: rawSaving,
+          saving_type: savingType,
+          saving_date: todayStr,
+          notes: savingNotes.trim() || null,
+        }
+        await writeOnlineOrQueue<unknown>({
+          userId: user.id,
+          table: 'savings',
+          action: 'insert',
+          payload,
+          cacheKey: `finances:${user.id}`,
+          updateCache: (cached, id) =>
+            cached && Array.isArray(cached.savings)
+              ? { ...cached, savings: [{ ...payload, id }, ...cached.savings] }
+              : cached,
+          fallback: (id) => ({ ...payload, id }),
+          online: async () => {
+            const { error } = await supabase.from('savings').insert(payload)
+            if (error) throw error
+            return true
+          },
+        })
       }
+      setIsSavingModalOpen(false)
+      setEditingSavingId(null)
+      setSavingAmount('')
+      setSavingType('digital')
+      setSavingNotes('')
+      await loadData()
+      toast.success(editingSavingId ? 'Ahorro actualizado' : 'Ahorro registrado')
+    } catch (err: any) {
+      toast.error(err.message || 'Error al guardar ahorro')
+    }
+  }
+
+  const handleEditSaving = (s: any) => {
+    setEditingSavingId(s.id)
+    setSavingAmount(String(s.amount))
+    setSavingType(s.saving_type === 'efectivo' ? 'efectivo' : 'digital')
+    setSavingNotes(s.notes || '')
+    setIsSavingModalOpen(true)
+  }
+
+  const handleDeleteSaving = async (id: string) => {
+    const ok = await confirmDialog({
+      title: 'Eliminar ahorro',
+      message: '¿Seguro que deseas eliminar este aporte de ahorro?',
+      confirmText: 'Eliminar',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      await triggerHaptic()
       await writeOnlineOrQueue<unknown>({
         userId: user.id,
         table: 'savings',
-        action: 'insert',
-        payload,
+        action: 'delete',
+        recordId: id,
+        payload: { id },
         cacheKey: `finances:${user.id}`,
-        updateCache: (cached, id) =>
+        updateCache: (cached) =>
           cached && Array.isArray(cached.savings)
-            ? { ...cached, savings: [{ ...payload, id }, ...cached.savings] }
+            ? { ...cached, savings: cached.savings.filter((s: any) => s.id !== id) }
             : cached,
-        fallback: (id) => ({ ...payload, id }),
+        fallback: () => ({ id }),
         online: async () => {
-          const { error } = await supabase.from('savings').insert(payload)
+          const { error } = await supabase.from('savings').delete().eq('id', id)
           if (error) throw error
           return true
         },
       })
-      setIsSavingModalOpen(false)
-      setSavingAmount('')
-      setSavingNotes('')
       await loadData()
-      toast.success('Ahorro registrado')
+      toast.success('Ahorro eliminado')
     } catch (err: any) {
-      toast.error(err.message || 'Error al guardar ahorro')
+      toast.error(err.message || 'Error al eliminar ahorro')
     }
   }
 
@@ -1429,7 +1512,13 @@ export default function FinancesPage() {
               {display(totalSaved)}
             </p>
             <button
-              onClick={() => setIsSavingModalOpen(true)}
+              onClick={() => {
+                setEditingSavingId(null)
+                setSavingAmount('')
+                setSavingType('digital')
+                setSavingNotes('')
+                setIsSavingModalOpen(true)
+              }}
               className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 active:scale-95 dark:bg-white dark:text-slate-900"
             >
               <Plus size={16} /> Añadir Ahorro
@@ -1454,8 +1543,24 @@ export default function FinancesPage() {
                     </p>
                   )}
                 </div>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e9e5f5] text-[#5a48ab]">
-                  <PiggyBank size={18} />
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleEditSaving(s)}
+                    aria-label="Editar ahorro"
+                    className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                  >
+                    <Pencil size={14} />
+                  </button>
+                  <button
+                    onClick={() => handleDeleteSaving(s.id)}
+                    aria-label="Eliminar ahorro"
+                    className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                  >
+                    <Trash size={14} />
+                  </button>
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e9e5f5] text-[#5a48ab]">
+                    <PiggyBank size={18} />
+                  </div>
                 </div>
               </div>
             ))}
@@ -1849,7 +1954,9 @@ export default function FinancesPage() {
       {isSavingModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs animate-in fade-in">
           <div className="w-full max-w-sm rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <h3 className="mb-4 font-bold text-slate-900 dark:text-white text-base">Registrar Ahorro (COP)</h3>
+            <h3 className="mb-4 font-bold text-slate-900 dark:text-white text-base">
+              {editingSavingId ? 'Editar Ahorro (COP)' : 'Registrar Ahorro (COP)'}
+            </h3>
             <form onSubmit={handleSaveSaving} className="flex flex-col gap-3.5">
               <div>
                 <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
@@ -1892,7 +1999,13 @@ export default function FinancesPage() {
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsSavingModalOpen(false)}
+                  onClick={() => {
+                    setIsSavingModalOpen(false)
+                    setEditingSavingId(null)
+                    setSavingAmount('')
+                    setSavingType('digital')
+                    setSavingNotes('')
+                  }}
                   className="flex-1 rounded-2xl border border-slate-200 py-3 text-xs font-bold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
                 >
                   Cancelar
