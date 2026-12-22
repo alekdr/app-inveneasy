@@ -109,6 +109,10 @@ jobs:
         run: |
           echo "JAVA_HOME=$JAVA_HOME"
           java -version
+          if grep -q "gradle-9\.[6-9]" gradle/wrapper/gradle-wrapper.properties; then
+            echo "::error::Gradle 9.6+ es incompatible con AGP 8.13.0. Usa Gradle 8.14.3."
+            exit 1
+          fi
           ./gradlew -version
 
       - name: 🚀 Compilar APK Release Firmado
