@@ -29,9 +29,9 @@ export default function SocialPage() {
   const currentTab = SOCIAL_TABS.find((t) => t.key === activeTab)
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-[var(--bg-main)]">
-      {/* Barra superior estilo InvenSocial */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 px-4 pt-3 pb-2 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/95">
+    <div className="mx-auto flex h-dvh w-full max-w-xl flex-col overflow-hidden bg-[var(--bg-main)]">
+      {/* Barra superior estática y centrada estilo Facebook */}
+      <header className="shrink-0 border-b border-slate-200/80 bg-white/95 px-4 pt-3 pb-0 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/95">
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             InvenSocial
@@ -58,7 +58,7 @@ export default function SocialPage() {
         </div>
 
         {/* Navegación superior de InvenSocial */}
-        <nav className="mt-3 flex items-center justify-between">
+        <nav className="mx-auto mt-3 flex max-w-md items-center justify-around">
           {SOCIAL_TABS.map((tab) => {
             const active = activeTab === tab.key
             return (
@@ -80,8 +80,8 @@ export default function SocialPage() {
         </nav>
       </header>
 
-      {/* Contenido */}
-      <main className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
+      {/* Contenido desplazable debajo del menú estático */}
+      <main className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-12 text-center">
         <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-3xl bg-violet-100 text-violet-600 dark:bg-violet-950/40 dark:text-violet-300">
           {currentTab?.icon}
         </div>
