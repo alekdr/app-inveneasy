@@ -208,7 +208,9 @@ export default function AppLayout() {
           <Outlet />
         </main>
 
-        <div className="md:hidden"><BottomTabBar /></div>
+        {!location.pathname.startsWith('/social') && (
+          <div className="md:hidden"><BottomTabBar /></div>
+        )}
       </div>
 
       <SpotlightSearch isOpen={isSpotlightOpen} onClose={() => setIsSpotlightOpen(false)} />

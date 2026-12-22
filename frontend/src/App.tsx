@@ -41,6 +41,8 @@ import TrashPage from './pages/TrashPage'
 import QuotesPage from './pages/QuotesPage'
 import StatsPage from './pages/StatsPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
+import OnboardingPage from './pages/OnboardingPage'
+import SocialPage from './pages/SocialPage'
 
 // Recibe la acción de los botones Gasto / Ingreso del widget de Android.
 function WidgetActionHandler() {
@@ -190,10 +192,32 @@ function App() {
             {/* Auth (sin layout) */}
             <Route path="/auth" element={!user ? <AuthPage /> : <Navigate to="/" />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route
+              path="/onboarding"
+              element={user ? <OnboardingPage /> : <Navigate to="/auth" replace />}
+            />
 
             {/* App principal (con layout + tab bar). Sin sesión no se entra. */}
-            <Route element={user ? <AppLayout /> : <Navigate to="/auth" replace />}>
+            <Route
+              element={
+                !user ? (
+                  <Navigate to="/auth" replace />
+                ) : !user.user_metadata?.onboarding_completed &&
+                  !(
+                    user.user_metadata?.first_name &&
+                    user.user_metadata?.last_name &&
+                    user.user_metadata?.username &&
+                    user.user_metadata?.birth_date &&
+                    user.user_metadata?.gender
+                  ) ? (
+                  <Navigate to="/onboarding" replace />
+                ) : (
+                  <AppLayout />
+                )
+              }
+            >
               <Route path="/" element={<DashboardPage />} />
+              <Route path="/social" element={<SocialPage />} />
               <Route path="/stats" element={<StatsPage />} />
 
               {/* Flujo Armario */}

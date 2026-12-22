@@ -40,7 +40,7 @@
         <!-- Cuadro rápido del widget: registra gasto o ingreso sin abrir la app -->
         <activity
             android:name=".QuickTransactionActivity"
-            android:exported="false"
+            android:exported="true"
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
             android:theme="@style/QuickEntryTheme" />

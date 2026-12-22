@@ -220,10 +220,10 @@ export default function BottomTabBar() {
             type="button"
             onClick={() => {
               void triggerHaptic()
-              setIsSocialOpen(true)
+              navigate('/social')
             }}
-            aria-label="Social (Muy pronto)"
-            title="Social"
+            aria-label="InvenSocial"
+            title="InvenSocial"
             className="pressable relative z-10 -mt-5 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-4 border-[var(--bg-main)] aurora-fill text-white shadow-[0_12px_28px_-10px_rgba(108,76,224,0.75)]"
           >
             <IoPeopleOutline size={22} aria-hidden="true" />

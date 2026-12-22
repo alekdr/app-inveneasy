@@ -19,7 +19,11 @@ public class InvenEasyWidgetProvider extends AppWidgetProvider {
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         for (int appWidgetId : appWidgetIds) {
-            updateWidget(context, appWidgetManager, appWidgetId);
+            try {
+                updateWidget(context, appWidgetManager, appWidgetId);
+            } catch (Exception ignored) {
+                // Evita que el launcher muestre "No se pudo cargar el widget"
+            }
         }
     }
 
