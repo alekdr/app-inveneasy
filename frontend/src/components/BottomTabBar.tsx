@@ -5,7 +5,6 @@ import {
   IoGridOutline,
   IoShirtOutline,
   IoWalletOutline,
-  IoAddSharp,
   IoCheckboxOutline,
   IoFlameOutline,
   IoCalendarOutline,
@@ -17,6 +16,7 @@ import {
   IoArrowDownOutline,
   IoArrowUpOutline,
   IoStatsChartOutline,
+  IoPeopleOutline,
 } from 'react-icons/io5'
 import Sheet from './Sheet'
 import { supabase } from '../services/supabase'
@@ -41,6 +41,7 @@ export default function BottomTabBar() {
   const location = useLocation()
   const reduceMotion = useReducedMotion()
   const [isMoreOpen, setIsMoreOpen] = useState(false)
+  const [isSocialOpen, setIsSocialOpen] = useState(false)
   const pillRef = useRef<HTMLDivElement>(null)
   const tabRefs = useRef<Record<string, HTMLElement | null>>({})
   const [blob, setBlob] = useState({ x: 0, width: 0 })
@@ -78,12 +79,6 @@ export default function BottomTabBar() {
   const [description, setDescription] = useState('')
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
-
-  const handleOpenModal = async () => {
-    await triggerHaptic()
-    setFormError('')
-    setIsModalOpen(true)
-  }
 
   const handleSaveTransaction = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -223,12 +218,15 @@ export default function BottomTabBar() {
 
           <button
             type="button"
-            onClick={handleOpenModal}
-            aria-label="Registrar un gasto o ingreso"
-            title="Registro rápido"
+            onClick={() => {
+              void triggerHaptic()
+              setIsSocialOpen(true)
+            }}
+            aria-label="Social (Muy pronto)"
+            title="Social"
             className="pressable relative z-10 -mt-5 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-4 border-[var(--bg-main)] aurora-fill text-white shadow-[0_12px_28px_-10px_rgba(108,76,224,0.75)]"
           >
-            <IoAddSharp size={25} aria-hidden="true" />
+            <IoPeopleOutline size={22} aria-hidden="true" />
           </button>
 
           <NavLink ref={(el) => { tabRefs.current.finanzas = el }} to="/finances" className={tabClass}>
@@ -249,6 +247,20 @@ export default function BottomTabBar() {
       </nav>
 
       {/* Todos los espacios: control y libertad para llegar a cualquier módulo */}
+      <Sheet open={isSocialOpen} onClose={() => setIsSocialOpen(false)} title="Social">
+        <div className="flex flex-col items-center py-8 text-center">
+          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-950/40 dark:text-violet-300">
+            <IoPeopleOutline size={28} />
+          </div>
+          <span className="rounded-full bg-violet-100 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-violet-700 dark:bg-violet-950/50 dark:text-violet-300">
+            Muy pronto
+          </span>
+          <p className="mt-3 max-w-xs text-xs font-medium text-slate-500 dark:text-slate-400">
+            Estamos preparando el espacio Social de InvenEasy. Muy pronto podrás compartir y conectar desde aquí.
+          </p>
+        </div>
+      </Sheet>
+
       <Sheet
         open={isMoreOpen}
         onClose={() => setIsMoreOpen(false)}

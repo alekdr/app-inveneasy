@@ -41,7 +41,9 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
-    detectSessionInUrl: false,
+    // Necesario para Google y el enlace de recuperación por correo.
+    detectSessionInUrl: true,
+    flowType: 'pkce',
   },
 })
 

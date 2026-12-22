@@ -36,6 +36,20 @@ export default function ItemsPage() {
   // Modal
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<ClosetItem | null>(null)
+  const [wearCounts, setWearCounts] = useState<Record<string, number>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('inven_closet_wear_counts') || '{}')
+    } catch {
+      return {}
+    }
+  })
+
+  const incrementWear = (id: string) => {
+    const next = { ...wearCounts, [id]: (wearCounts[id] || 0) + 1 }
+    setWearCounts(next)
+    localStorage.setItem('inven_closet_wear_counts', JSON.stringify(next))
+    toast.success(`Uso registrado (${next[id]})`)
+  }
   const [itemName, setItemName] = useState('')
   const [selectedBlob, setSelectedBlob] = useState<Blob | File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string>('')
@@ -273,6 +287,18 @@ export default function ItemsPage() {
                 <p className="truncate font-bold text-slate-800 dark:text-slate-100 text-xs">
                   {item.name}
                 </p>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-slate-400">
+                    Usos: <strong className="text-slate-700 dark:text-slate-200">{wearCounts[item.id] || 0}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => incrementWear(item.id)}
+                    className="rounded-lg bg-violet-50 px-2 py-1 text-[10px] font-bold text-violet-700 transition hover:bg-violet-100 active:scale-95 dark:bg-violet-950/40 dark:text-violet-300"
+                  >
+                    +1 Uso
+                  </button>
+                </div>
               </div>
             </div>
           ))}

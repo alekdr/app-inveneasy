@@ -9,6 +9,21 @@
     <string name="widget_quote_default">Registra tu gasto o ingreso de hoy</string>
     <string name="widget_expense_button">+ Gasto</string>
     <string name="widget_income_button">+ Ingreso</string>
+    <string name="widget_disabled">Widget desactivado · Actívalo en Configuración</string>
     <string name="widget_notification_channel">Frase de InvenEasy</string>
     <string name="widget_notification_empty">Registra tu gasto o ingreso de hoy</string>
+    <string name="quick_expense_title">Nuevo gasto</string>
+    <string name="quick_income_title">Nuevo ingreso</string>
+    <string name="quick_subtitle">Se guarda con la fecha de hoy</string>
+    <string name="quick_amount_hint">Monto</string>
+    <string name="quick_description_hint">Descripción (opcional)</string>
+    <string name="quick_cancel">Cancelar</string>
+    <string name="quick_save">Guardar</string>
+    <string name="quick_saving">Guardando…</string>
+    <string name="quick_saved_expense">Gasto registrado</string>
+    <string name="quick_saved_income">Ingreso registrado</string>
+    <string name="quick_error_amount">Escribe un monto mayor que cero.</string>
+    <string name="quick_error_network">Sin conexión. Inténtalo de nuevo.</string>
+    <string name="quick_error_save">No se pudo guardar. Inténtalo de nuevo.</string>
+    <string name="quick_error_session">Tu sesión venció. Abre la app para continuar.</string>
 </resources>

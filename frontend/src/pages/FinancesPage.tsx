@@ -101,12 +101,32 @@ export default function FinancesPage() {
 
   // Modales
   const [isTransModalOpen, setIsTransModalOpen] = useState(false)
-  const [privacyMode, setPrivacyMode] = useState(() => localStorage.getItem('inven_privacy_mode') === 'true')
+  const [privacyMode, setPrivacyMode] = useState(
+    () =>
+      localStorage.getItem('inven_privacy_default_hidden') === 'true' ||
+      localStorage.getItem('inven_privacy_mode') === 'true'
+  )
   const [editingTransactionId, setEditingTransactionId] = useState<string | null>(null)
   const [transType, setTransType] = useState<'income' | 'expense'>('expense')
   const [transAmount, setTransAmount] = useState('')
   const [transCategory, setTransCategory] = useState('General')
   const [transDesc, setTransDesc] = useState('')
+  const [transWallet, setTransWallet] = useState('efectivo')
+  const [transTags, setTransTags] = useState('')
+  const [txWallets, setTxWallets] = useState<Record<string, string>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('inven_tx_wallets') || '{}')
+    } catch {
+      return {}
+    }
+  })
+  const [txTags, setTxTags] = useState<Record<string, string[]>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('inven_tx_tags') || '{}')
+    } catch {
+      return {}
+    }
+  })
   const [transDate] = useState(new Date().toISOString().split('T')[0])
 
   const [isShopModalOpen, setIsShopModalOpen] = useState(false)
@@ -124,6 +144,47 @@ export default function FinancesPage() {
   const [debtAmount, setDebtAmount] = useState('')
   const [debtDate, setDebtDate] = useState('')
   const [debtNote, setDebtNote] = useState('')
+
+  // Préstamos hechos a otros
+  const [loansGiven, setLoansGiven] = useState<
+    { id: string; person: string; amount: number; promiseDate: string; paid: boolean }[]
+  >(() => {
+    try {
+      return JSON.parse(localStorage.getItem('inven_loans_given') || '[]')
+    } catch {
+      return []
+    }
+  })
+  const [loanPerson, setLoanPerson] = useState('')
+  const [loanAmount, setLoanAmount] = useState('')
+  const [loanDate, setLoanDate] = useState('')
+
+  const saveLoansGiven = (
+    next: { id: string; person: string; amount: number; promiseDate: string; paid: boolean }[]
+  ) => {
+    setLoansGiven(next)
+    localStorage.setItem('inven_loans_given', JSON.stringify(next))
+  }
+
+  const handleAddLoanGiven = (e: React.FormEvent) => {
+    e.preventDefault()
+    const amt = parseCOP(loanAmount)
+    if (!loanPerson.trim() || !amt) return
+    saveLoansGiven([
+      {
+        id: `${Date.now()}`,
+        person: loanPerson.trim(),
+        amount: amt,
+        promiseDate: loanDate,
+        paid: false,
+      },
+      ...loansGiven,
+    ])
+    setLoanPerson('')
+    setLoanAmount('')
+    setLoanDate('')
+    toast.success('Préstamo registrado')
+  }
 
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false)
   const [budgetCategory, setBudgetCategory] = useState('Alimentación')
@@ -287,6 +348,16 @@ export default function FinancesPage() {
       const cacheKey = `finances:${user.id}`
       if (editingTransactionId) {
         const transId = editingTransactionId
+        const nextWallets = { ...txWallets, [transId]: transWallet }
+        setTxWallets(nextWallets)
+        localStorage.setItem('inven_tx_wallets', JSON.stringify(nextWallets))
+        const parsedTags = transTags
+          .split(/[\s,]+/)
+          .map((t) => t.trim().replace(/^#/, ''))
+          .filter(Boolean)
+        const nextTags = { ...txTags, [transId]: parsedTags }
+        setTxTags(nextTags)
+        localStorage.setItem('inven_tx_tags', JSON.stringify(nextTags))
         const payload = {
           type: transType,
           amount: rawValue,
@@ -364,6 +435,8 @@ export default function FinancesPage() {
       setEditingTransactionId(null)
       setTransAmount('')
       setTransDesc('')
+      setTransWallet('efectivo')
+      setTransTags('')
       await loadData()
       toast.success(editingTransactionId ? 'Transacción actualizada' : 'Transacción registrada')
     } catch (err: any) {
@@ -377,6 +450,8 @@ export default function FinancesPage() {
     setTransAmount(String(t.amount))
     setTransCategory(t.category)
     setTransDesc(t.description || '')
+    setTransWallet(txWallets[t.id] || 'efectivo')
+    setTransTags((txTags[t.id] || []).map((tg) => `#${tg}`).join(' '))
     setIsTransModalOpen(true)
   }
 
@@ -846,6 +921,38 @@ export default function FinancesPage() {
       {/* ── 1. PANEL GENERAL ──────────────────────────────────────────────── */}
       {activeTab === 'overview' && (
         <>
+          {(() => {
+            const globalBudget = Number(localStorage.getItem('inven_global_monthly_budget') || '0')
+            if (!globalBudget || globalBudget <= 0) return null
+            const pct = Math.min(100, Math.round((totalExpense / globalBudget) * 100))
+            const isOver = totalExpense >= globalBudget
+            const isWarn = !isOver && pct >= 80
+            return (
+              <div className="mb-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span className="text-slate-700 dark:text-slate-200">Presupuesto global mensual</span>
+                  <span className={isOver ? 'text-rose-600' : isWarn ? 'text-amber-600' : 'text-slate-500 dark:text-slate-400'}>
+                    {display(totalExpense)} / {display(globalBudget)} ({pct}%)
+                  </span>
+                </div>
+                <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      isOver ? 'bg-rose-500' : isWarn ? 'bg-amber-500' : 'bg-violet-600'
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                {(isOver || isWarn) && (
+                  <p className={`mt-1.5 text-[11px] font-semibold ${isOver ? 'text-rose-600' : 'text-amber-600'}`}>
+                    {isOver
+                      ? 'Has superado el 100% de tu presupuesto global mensual.'
+                      : 'Atención: ya superaste el 80% de tu presupuesto global mensual.'}
+                  </p>
+                )}
+              </div>
+            )
+          })()}
           <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full min-w-0 max-w-full">
             <div className="rounded-2xl sm:rounded-3xl border border-slate-200/80 bg-white p-3 sm:p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 min-w-0 max-w-full overflow-hidden flex flex-col justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">Saldo Disponible</span>
@@ -883,6 +990,146 @@ export default function FinancesPage() {
               </p>
             </div>
           </div>
+
+          {/* Billeteras, Gastos Hormiga y Comparativa Mes a Mes */}
+          {(() => {
+            const walletDefs = [
+              { id: 'efectivo', label: 'Efectivo' },
+              { id: 'nequi', label: 'Nequi / Daviplata' },
+              { id: 'ahorros', label: 'Cuenta de ahorros' },
+              { id: 'credito', label: 'Tarjeta de crédito' },
+            ]
+            const walletBalances: Record<string, number> = {
+              efectivo: 0,
+              nequi: 0,
+              ahorros: 0,
+              credito: 0,
+            }
+            transactions.forEach((t) => {
+              const w = txWallets[t.id] || 'efectivo'
+              const amt = Number(t.amount) || 0
+              walletBalances[w] = (walletBalances[w] || 0) + (t.type === 'income' ? amt : -amt)
+            })
+
+            const now = new Date()
+            const curMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+            const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+            const prevMonthPrefix = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`
+
+            const curExpenses = transactions.filter(
+              (t) => t.type === 'expense' && (t.transaction_date || '').startsWith(curMonthPrefix)
+            )
+            const prevExpenses = transactions.filter(
+              (t) => t.type === 'expense' && (t.transaction_date || '').startsWith(prevMonthPrefix)
+            )
+
+            const antExpenses = curExpenses.filter((t) => Number(t.amount) > 0 && Number(t.amount) <= 25000)
+            const antTotal = antExpenses.reduce((s, t) => s + Number(t.amount), 0)
+
+            const catCur: Record<string, number> = {}
+            const catPrev: Record<string, number> = {}
+            curExpenses.forEach((t) => {
+              const c = t.category || 'General'
+              catCur[c] = (catCur[c] || 0) + Number(t.amount)
+            })
+            prevExpenses.forEach((t) => {
+              const c = t.category || 'General'
+              catPrev[c] = (catPrev[c] || 0) + Number(t.amount)
+            })
+            const topCats = Array.from(new Set([...Object.keys(catCur), ...Object.keys(catPrev)]))
+              .sort((a, b) => (catCur[b] || 0) - (catCur[a] || 0))
+              .slice(0, 4)
+            const maxCatVal = Math.max(
+              1,
+              ...topCats.map((c) => Math.max(catCur[c] || 0, catPrev[c] || 0))
+            )
+
+            return (
+              <div className="mt-3 flex flex-col gap-3">
+                {/* Billeteras */}
+                <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                  <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Cuentas y billeteras
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {walletDefs.map((w) => (
+                      <div
+                        key={w.id}
+                        className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/60"
+                      >
+                        <p className="text-[10px] font-semibold text-slate-400 truncate">{w.label}</p>
+                        <p className="mt-0.5 text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                          {display(walletBalances[w.id] || 0)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Detector de gastos hormiga */}
+                {antExpenses.length >= 3 && (
+                  <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4 shadow-xs dark:border-amber-900/40 dark:bg-amber-950/20">
+                    <p className="text-xs font-bold text-amber-800 dark:text-amber-300">
+                      Detector de gastos hormiga
+                    </p>
+                    <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-200/80">
+                      Llevas <strong>{antExpenses.length} compras pequeñas</strong> (≤ $25.000) este mes que suman{' '}
+                      <strong>{display(antTotal)}</strong>.
+                    </p>
+                  </div>
+                )}
+
+                {/* Comparativa mes a mes */}
+                {topCats.length > 0 && (
+                  <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="mb-2.5 flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Comparativa mes a mes
+                      </p>
+                      <div className="flex items-center gap-3 text-[10px] font-semibold text-slate-400">
+                        <span className="flex items-center gap-1">
+                          <span className="h-2 w-2 rounded-full bg-violet-600" /> Este mes
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <span className="h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-600" /> Mes pasado
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-2.5">
+                      {topCats.map((cat) => {
+                        const cur = catCur[cat] || 0
+                        const prev = catPrev[cat] || 0
+                        return (
+                          <div key={cat}>
+                            <div className="mb-1 flex justify-between text-[11px] font-semibold">
+                              <span className="text-slate-700 dark:text-slate-200">{cat}</span>
+                              <span className="text-slate-500 dark:text-slate-400">
+                                {display(cur)} vs {display(prev)}
+                              </span>
+                            </div>
+                            <div className="flex flex-col gap-1">
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                <div
+                                  className="h-full rounded-full bg-violet-600"
+                                  style={{ width: `${Math.round((cur / maxCatVal) * 100)}%` }}
+                                />
+                              </div>
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                <div
+                                  className="h-full rounded-full bg-slate-300 dark:bg-slate-600"
+                                  style={{ width: `${Math.round((prev / maxCatVal) * 100)}%` }}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })()}
 
           <div className="rounded-2xl sm:rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 w-full min-w-0 overflow-hidden">
             <div className="flex items-center justify-between mb-3">
@@ -1584,6 +1831,90 @@ export default function FinancesPage() {
             </button>
           </div>
 
+          {/* Préstamos hechos a otros */}
+          <div className="rounded-3xl border border-emerald-200/80 bg-emerald-50/40 p-4 shadow-xs dark:border-emerald-900/40 dark:bg-emerald-950/20">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  Préstamos hechos a otros (Me deben)
+                </span>
+                <p className="mt-0.5 text-xl font-extrabold text-emerald-700 dark:text-emerald-300">
+                  {display(loansGiven.filter((l) => !l.paid).reduce((s, l) => s + l.amount, 0))}
+                </p>
+              </div>
+            </div>
+            <form onSubmit={handleAddLoanGiven} className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <input
+                type="text"
+                placeholder="¿A quién prestaste?"
+                value={loanPerson}
+                onChange={(e) => setLoanPerson(e.target.value)}
+                className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold outline-none dark:border-emerald-900/50 dark:bg-slate-900 dark:text-white"
+              />
+              <input
+                type="text"
+                inputMode="numeric"
+                placeholder="Monto (COP)"
+                value={loanAmount}
+                onChange={(e) => setLoanAmount(e.target.value)}
+                className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold outline-none dark:border-emerald-900/50 dark:bg-slate-900 dark:text-white"
+              />
+              <div className="flex gap-2">
+                <input
+                  type="date"
+                  value={loanDate}
+                  onChange={(e) => setLoanDate(e.target.value)}
+                  className="min-w-0 flex-1 rounded-xl border border-emerald-200 bg-white px-2.5 py-2 text-xs font-semibold outline-none dark:border-emerald-900/50 dark:bg-slate-900 dark:text-white"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                >
+                  +
+                </button>
+              </div>
+            </form>
+            {loansGiven.length > 0 && (
+              <div className="mt-3 flex flex-col gap-2">
+                {loansGiven.map((l) => (
+                  <div
+                    key={l.id}
+                    className="flex items-center justify-between rounded-2xl bg-white px-3 py-2.5 text-xs shadow-2xs dark:bg-slate-900"
+                  >
+                    <div className={l.paid ? 'opacity-50 line-through' : ''}>
+                      <p className="font-bold text-slate-900 dark:text-white">{l.person}</p>
+                      <p className="text-[10px] text-slate-400">
+                        {display(l.amount)} {l.promiseDate ? `• Prometió: ${l.promiseDate}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {!l.paid && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            saveLoansGiven(
+                              loansGiven.map((x) => (x.id === l.id ? { ...x, paid: true } : x))
+                            )
+                          }
+                          className="rounded-lg bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                        >
+                          Me pagó
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => saveLoansGiven(loansGiven.filter((x) => x.id !== l.id))}
+                        className="rounded-lg px-2 py-1 text-[10px] font-bold text-rose-500 hover:bg-rose-50"
+                      >
+                        Borrar
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Pendientes</h3>
           {debts.filter(d => !d.paid).length === 0 && (
             <p className="text-center text-xs text-slate-400 py-4">¡Estás al día! No tienes deudas pendientes.</p>
@@ -1731,6 +2062,33 @@ export default function FinancesPage() {
                   placeholder="Ej. Almuerzo, Uber..."
                   value={transDesc}
                   onChange={e => setTransDesc(e.target.value)}
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold outline-none focus:border-slate-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Cuenta / Billetera
+                </label>
+                <select
+                  value={transWallet}
+                  onChange={(e) => setTransWallet(e.target.value)}
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                >
+                  <option value="efectivo">Efectivo</option>
+                  <option value="nequi">Nequi / Daviplata</option>
+                  <option value="ahorros">Cuenta de ahorros</option>
+                  <option value="credito">Tarjeta de crédito</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Etiquetas (opcional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ej. #vacaciones #trabajo"
+                  value={transTags}
+                  onChange={(e) => setTransTags(e.target.value)}
                   className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold outline-none focus:border-slate-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>

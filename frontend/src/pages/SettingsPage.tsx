@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   IoPersonOutline,
@@ -16,12 +16,16 @@ import {
   IoArchiveOutline,
   IoTrashOutline,
   IoChatbubbleEllipsesOutline,
+  IoPhonePortraitOutline,
+  IoKeyOutline,
+  IoStatsChartOutline,
 } from 'react-icons/io5'
 import { useAuthStore } from '../stores/authStore'
 import { supabase } from '../services/supabase'
 import { isOnline, getOfflineQueue, syncOfflineQueue, clearOfflineQueue } from '../services/offlineSync'
 import { readCache } from '../services/offline/query-cache'
 import { exportToCSV } from '../services/finances'
+import { uploadImage, getUploadErrorMessage } from '../services/api'
 import { triggerHaptic } from '../services/capacitor'
 import { confirmDialog } from '../stores/confirmStore'
 import { toast } from 'sonner'
@@ -32,6 +36,7 @@ import {
   subscribeOtaStatus,
   type OtaUpdateSnapshot,
 } from '../services/otakit'
+import { OtaKit } from '@otakit/capacitor-updater'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { Camera } from '@capacitor/camera'
 import { syncScheduledReminders } from '../services/notifications'
@@ -44,6 +49,8 @@ import {
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { getQuotes } from '../services/dailyQuote'
 import { LedSwitch } from '../components/LedSwitch'
+import { isHomeWidgetEnabled, setHomeWidgetEnabled } from '../services/homeWidget'
+import { authRedirectUrl } from '../services/authLinks'
 
 // Switch con LED para ajustes de la aplicación.
 function SettingsToggle({ enabled, onToggle, label, sublabel }: {
@@ -72,11 +79,151 @@ export default function SettingsPage() {
   const [displayName, setDisplayName] = useState(
     user?.user_metadata?.display_name || user?.email?.split('@')[0] || ''
   )
+  const [username, setUsername] = useState(
+    (user?.user_metadata?.username as string | undefined) || ''
+  )
+  const [avatarUrl, setAvatarUrl] = useState(
+    (user?.user_metadata?.avatar_url as string | undefined) || ''
+  )
   const [savingProfile, setSavingProfile] = useState(false)
+  const [savingAvatar, setSavingAvatar] = useState(false)
+  const avatarInputRef = useRef<HTMLInputElement>(null)
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [savingPassword, setSavingPassword] = useState(false)
+  const [sendingReset, setSendingReset] = useState(false)
+
+  // Si cambia la cuenta o el perfil guardado, se refrescan los campos.
+  useEffect(() => {
+    setDisplayName(
+      user?.user_metadata?.display_name || user?.email?.split('@')[0] || ''
+    )
+    setUsername((user?.user_metadata?.username as string | undefined) || '')
+    setAvatarUrl((user?.user_metadata?.avatar_url as string | undefined) || '')
+  }, [user])
 
   // ===== ACTUALIZACIONES: estado real de la actualización en curso =====
   const [ota, setOta] = useState<OtaUpdateSnapshot>(() => getOtaSnapshot())
+  const [otaNotes, setOtaNotes] = useState<string>(() => localStorage.getItem('inven_last_ota_notes') || '')
   useEffect(() => subscribeOtaStatus(setOta), [])
+
+  useEffect(() => {
+    const inlineNotes = ota.stagedBundle?.notes
+    if (inlineNotes && inlineNotes.trim()) {
+      setOtaNotes(inlineNotes.trim())
+      localStorage.setItem('inven_last_ota_notes', inlineNotes.trim())
+    }
+  }, [ota.stagedBundle?.notes])
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    OtaKit.getUnseenReleaseNotes()
+      .then((res) => {
+        if (res?.text && res.text.trim()) {
+          setOtaNotes(res.text.trim())
+          localStorage.setItem('inven_last_ota_notes', res.text.trim())
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  // ===== NO MOLESTAR, PRIVACIDAD Y PRESUPUESTO GLOBAL =====
+  const [dndEnabled, setDndEnabled] = useState(() => localStorage.getItem('inven_dnd_enabled') === 'true')
+  const [dndStart, setDndStart] = useState(() => localStorage.getItem('inven_dnd_start') || '22:00')
+  const [dndEnd, setDndEnd] = useState(() => localStorage.getItem('inven_dnd_end') || '07:00')
+  const [privacyBlur, setPrivacyBlur] = useState(() => localStorage.getItem('inven_privacy_blur') === 'true')
+  const [privacyDefaultHidden, setPrivacyDefaultHidden] = useState(
+    () => localStorage.getItem('inven_privacy_default_hidden') === 'true'
+  )
+  const [globalBudget, setGlobalBudget] = useState(() => localStorage.getItem('inven_global_monthly_budget') || '')
+  const [deletingAccount, setDeletingAccount] = useState(false)
+  const [pqrsType, setPqrsType] = useState<'Petición' | 'Queja' | 'Reclamo' | 'Sugerencia' | 'Error'>('Sugerencia')
+  const [pqrsMessage, setPqrsMessage] = useState('')
+  const [cleanupItems, setCleanupItems] = useState<{ id: string; name: string; image_url: string | null }[]>([])
+  const [cleanupIndex, setCleanupIndex] = useState(0)
+  const [cleanupDecisions, setCleanupDecisions] = useState<Record<string, 'conservar' | 'donar' | 'vender'>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('inven_closet_cleanup') || '{}')
+    } catch {
+      return {}
+    }
+  })
+  const [loadingCleanup, setLoadingCleanup] = useState(false)
+
+  const handleToggleDnd = async () => {
+    await triggerHaptic()
+    const next = !dndEnabled
+    setDndEnabled(next)
+    localStorage.setItem('inven_dnd_enabled', String(next))
+    toast.success(next ? 'Horario "No molestar" activado' : 'Horario "No molestar" desactivado')
+  }
+
+  const handleTogglePrivacyBlur = async () => {
+    await triggerHaptic()
+    const next = !privacyBlur
+    setPrivacyBlur(next)
+    localStorage.setItem('inven_privacy_blur', String(next))
+    toast.success(next ? 'Vista previa oculta en multitarea' : 'Vista previa visible en multitarea')
+  }
+
+  const handleTogglePrivacyDefaultHidden = async () => {
+    await triggerHaptic()
+    const next = !privacyDefaultHidden
+    setPrivacyDefaultHidden(next)
+    localStorage.setItem('inven_privacy_default_hidden', String(next))
+    toast.success(
+      next
+        ? 'Montos ocultos por defecto al abrir Finanzas'
+        : 'Montos visibles por defecto al abrir Finanzas'
+    )
+  }
+
+  const handleSaveGlobalBudget = async () => {
+    await triggerHaptic()
+    const numeric = Number(globalBudget.replace(/[^\d]/g, ''))
+    if (!numeric || numeric <= 0) {
+      localStorage.removeItem('inven_global_monthly_budget')
+      setGlobalBudget('')
+      toast.success('Presupuesto global mensual desactivado')
+      return
+    }
+    localStorage.setItem('inven_global_monthly_budget', String(numeric))
+    setGlobalBudget(String(numeric))
+    toast.success('Presupuesto global mensual guardado')
+  }
+
+  const handleDeleteAccount = async () => {
+    const firstConfirm = await confirmDialog({
+      title: 'Eliminar cuenta',
+      message: 'Se borrarán permanentemente tu cuenta, finanzas, ahorros, inventario y metas. ¿Deseas continuar?',
+      confirmText: 'Continuar',
+      danger: true,
+    })
+    if (!firstConfirm) return
+
+    const secondConfirm = await confirmDialog({
+      title: 'Confirmación final',
+      message: 'Esta acción es irreversible y no podrás recuperar tus datos. ¿Confirmas eliminar tu cuenta?',
+      confirmText: 'Sí, eliminar cuenta',
+      danger: true,
+    })
+    if (!secondConfirm) return
+
+    setDeletingAccount(true)
+    try {
+      await triggerHaptic()
+      const { error } = await supabase.rpc('delete_user_account')
+      if (error) throw error
+      localStorage.clear()
+      await signOut()
+      toast.success('Tu cuenta ha sido eliminada')
+      navigate('/auth')
+    } catch (err: any) {
+      toast.error(err?.message || 'No se pudo eliminar la cuenta. Intenta de nuevo.')
+    } finally {
+      setDeletingAccount(false)
+    }
+  }
 
   // ===== TEMA: solo light / dark, default light (Figma de referencia) =====
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -85,6 +232,27 @@ export default function SettingsPage() {
 
   // ===== FRASE DEL DÍA =====
   const [quotes] = useState<string[]>(() => getQuotes())
+
+  // ===== WIDGET DE INICIO =====
+  const [widgetEnabled, setWidgetEnabled] = useState(true)
+
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== 'android') return
+    void isHomeWidgetEnabled().then(setWidgetEnabled)
+  }, [])
+
+  const handleToggleWidget = async () => {
+    const next = !widgetEnabled
+    setWidgetEnabled(next)
+    await triggerHaptic()
+    try {
+      await setHomeWidgetEnabled(next)
+      toast.success(next ? 'Widget activado' : 'Widget desactivado')
+    } catch {
+      setWidgetEnabled(!next)
+      toast.error('No se pudo cambiar el widget')
+    }
+  }
 
   // ===== NOTIFICACIONES =====
   const [notifPermission, setNotifPermission] = useState<string>('unknown')
@@ -248,19 +416,106 @@ export default function SettingsPage() {
   // ===== PERFIL =====
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!displayName.trim()) return
+    const name = displayName.trim()
+    if (!name) return
+    const cleanUsername = username.trim().replace(/^@/, '').toLowerCase()
+    if (cleanUsername && !/^[a-z0-9._]{3,20}$/.test(cleanUsername)) {
+      toast.error(
+        'El nombre de usuario debe tener de 3 a 20 caracteres: letras minúsculas, números, punto o guion bajo'
+      )
+      return
+    }
     setSavingProfile(true)
     try {
       await triggerHaptic()
       const { error } = await supabase.auth.updateUser({
-        data: { display_name: displayName.trim() },
+        data: {
+          display_name: name,
+          username: cleanUsername || null,
+        },
       })
       if (error) throw error
-      toast.success('Nombre de perfil actualizado')
+      setUsername(cleanUsername)
+      toast.success('Perfil actualizado')
     } catch (err: any) {
       toast.error(err.message || 'Error al actualizar perfil')
     } finally {
       setSavingProfile(false)
+    }
+  }
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      toast.error('Elige una imagen para la foto de perfil')
+      return
+    }
+    setSavingAvatar(true)
+    try {
+      await triggerHaptic()
+      const { image_url } = await uploadImage(file, 'perfil')
+      const { error } = await supabase.auth.updateUser({
+        data: { avatar_url: image_url },
+      })
+      if (error) throw error
+      setAvatarUrl(image_url)
+      toast.success('Foto de perfil actualizada')
+    } catch (err) {
+      toast.error(getUploadErrorMessage(err))
+    } finally {
+      setSavingAvatar(false)
+    }
+  }
+
+  const handleSendEmailReset = async () => {
+    if (!user?.email) {
+      toast.error('Tu cuenta no tiene correo')
+      return
+    }
+    setSendingReset(true)
+    try {
+      await triggerHaptic()
+      const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
+        redirectTo: authRedirectUrl('recovery'),
+      })
+      if (error) throw error
+      toast.success('Te enviamos un enlace a tu correo para cambiar la contraseña')
+    } catch (err: any) {
+      toast.error(err?.message || 'No se pudo enviar el correo')
+    } finally {
+      setSendingReset(false)
+    }
+  }
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (newPassword.length < 6) {
+      toast.error('La contraseña debe tener al menos 6 caracteres')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error('Las contraseñas no coinciden')
+      return
+    }
+    setSavingPassword(true)
+    try {
+      await triggerHaptic()
+      const { error } = await supabase.auth.updateUser({ password: newPassword })
+      if (error) throw error
+      setNewPassword('')
+      setConfirmPassword('')
+      toast.success('Contraseña actualizada')
+    } catch (err: any) {
+      const msg: string = err?.message || ''
+      if (msg.toLowerCase().includes('should be different')) {
+        toast.error('La nueva contraseña debe ser diferente a la actual')
+      } else {
+        toast.error(msg || 'No se pudo cambiar la contraseña')
+      }
+    } finally {
+      setSavingPassword(false)
     }
   }
 
@@ -401,7 +656,7 @@ export default function SettingsPage() {
     return 'Pendiente'
   }
 
-  type SettingsView = 'profile' | 'appearance' | 'notifications' | 'sync' | 'updates' | 'backup' | 'about'
+  type SettingsView = 'profile' | 'appearance' | 'notifications' | 'sync' | 'updates' | 'backup' | 'about' | 'preferences' | 'closet-cleanup'
   const [view, setView] = useState<SettingsView | null>(null)
 
   const displayTitle = (v: SettingsView) => {
@@ -413,7 +668,34 @@ export default function SettingsPage() {
       case 'updates': return 'Actualizaciones'
       case 'backup': return 'Datos y copias'
       case 'about': return 'Información'
+      case 'preferences': return 'Preferencias y privacidad'
+      case 'closet-cleanup': return 'Limpieza de clóset'
     }
+  }
+
+  const openClosetCleanup = async () => {
+    setView('closet-cleanup')
+    setLoadingCleanup(true)
+    try {
+      const { data: { user: u } } = await supabase.auth.getUser()
+      if (!u) return
+      const { data } = await supabase
+        .from('closet_items')
+        .select('id, name, image_url')
+        .eq('user_id', u.id)
+        .order('created_at', { ascending: true })
+      setCleanupItems(data || [])
+      setCleanupIndex(0)
+    } finally {
+      setLoadingCleanup(false)
+    }
+  }
+
+  const handleCleanupDecision = (id: string, decision: 'conservar' | 'donar' | 'vender') => {
+    const next = { ...cleanupDecisions, [id]: decision }
+    setCleanupDecisions(next)
+    localStorage.setItem('inven_closet_cleanup', JSON.stringify(next))
+    setCleanupIndex((i) => i + 1)
   }
 
   const initials = (displayName || user?.email || 'U').charAt(0).toUpperCase()
@@ -457,42 +739,321 @@ export default function SettingsPage() {
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4 pb-24">
         <DetailHeader title={displayTitle(view)} />
 
-        {view === 'profile' && (
+        {view === 'closet-cleanup' && (
           <div className={detailCard}>
-            <form onSubmit={handleSaveProfile} className="flex flex-col gap-4">
+            <p className="mb-3 text-xs text-slate-400">
+              Decide rápido qué hacer con tus prendas: Conservar, Donar o Vender.
+            </p>
+            {loadingCleanup ? (
+              <p className="py-8 text-center text-xs text-slate-400">Cargando prendas…</p>
+            ) : cleanupItems.length === 0 ? (
+              <p className="py-8 text-center text-xs text-slate-400">
+                No tienes prendas en tu clóset todavía.
+              </p>
+            ) : cleanupIndex >= cleanupItems.length ? (
+              <div className="py-6 text-center">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                  ¡Limpieza completada!
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Conservar: {Object.values(cleanupDecisions).filter((d) => d === 'conservar').length} •
+                  Donar: {Object.values(cleanupDecisions).filter((d) => d === 'donar').length} •
+                  Vender: {Object.values(cleanupDecisions).filter((d) => d === 'vender').length}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setCleanupIndex(0)}
+                  className="mt-4 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white dark:bg-white dark:text-slate-900"
+                >
+                  Revisar de nuevo
+                </button>
+              </div>
+            ) : (
+              (() => {
+                const current = cleanupItems[cleanupIndex]
+                const wearMap = (() => {
+                  try {
+                    return JSON.parse(localStorage.getItem('inven_closet_wear_counts') || '{}')
+                  } catch {
+                    return {}
+                  }
+                })()
+                return (
+                  <div className="flex flex-col items-center">
+                    <div className="mb-3 flex h-56 w-full items-center justify-center overflow-hidden rounded-2xl bg-slate-100 dark:bg-slate-800">
+                      {current.image_url ? (
+                        <img
+                          src={current.image_url}
+                          alt={current.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-xs font-semibold text-slate-400">Sin foto</span>
+                      )}
+                    </div>
+                    <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                      {current.name}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-400">
+                      Usos registrados: {wearMap[current.id] || 0} • {cleanupIndex + 1} de {cleanupItems.length}
+                    </p>
+                    <div className="mt-4 grid w-full grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCleanupDecision(current.id, 'donar')}
+                        className="rounded-xl border border-amber-200 bg-amber-50 py-2.5 text-xs font-bold text-amber-700 hover:bg-amber-100 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-300"
+                      >
+                        Donar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCleanupDecision(current.id, 'vender')}
+                        className="rounded-xl border border-violet-200 bg-violet-50 py-2.5 text-xs font-bold text-violet-700 hover:bg-violet-100 dark:border-violet-900/40 dark:bg-violet-950/30 dark:text-violet-300"
+                      >
+                        Vender
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCleanupDecision(current.id, 'conservar')}
+                        className="rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
+                      >
+                        Conservar
+                      </button>
+                    </div>
+                  </div>
+                )
+              })()
+            )}
+          </div>
+        )}
+
+        {view === 'preferences' && (
+          <div className="flex flex-col gap-3 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <SettingsToggle
+              enabled={privacyDefaultHidden}
+              onToggle={handleTogglePrivacyDefaultHidden}
+              label="Modo privacidad automático en Finanzas"
+              sublabel="Oculta los montos (••••) por defecto al abrir Finanzas"
+            />
+            <SettingsToggle
+              enabled={privacyBlur}
+              onToggle={handleTogglePrivacyBlur}
+              label="Ocultar vista previa en multitarea"
+              sublabel="Difumina la pantalla al cambiar de aplicación en el celular"
+            />
+            <SettingsToggle
+              enabled={dndEnabled}
+              onToggle={handleToggleDnd}
+              label='Horario de "No molestar"'
+              sublabel="Silencia recordatorios de la app entre las horas elegidas"
+            />
+            {dndEnabled && (
+              <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/50">
+                <div>
+                  <label className="mb-1 block text-[10px] font-bold uppercase text-slate-400">Desde</label>
+                  <input
+                    type="time"
+                    value={dndStart}
+                    onChange={(e) => {
+                      setDndStart(e.target.value)
+                      localStorage.setItem('inven_dnd_start', e.target.value)
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[10px] font-bold uppercase text-slate-400">Hasta</label>
+                  <input
+                    type="time"
+                    value={dndEnd}
+                    onChange={(e) => {
+                      setDndEnd(e.target.value)
+                      localStorage.setItem('inven_dnd_end', e.target.value)
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+            )}
+            <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+              <label className="mb-1 block text-xs font-semibold text-slate-800 dark:text-white">
+                Presupuesto global mensual (COP)
+              </label>
+              <p className="mb-2 text-[11px] text-slate-400">
+                Tope total de gasto mensual con barra de progreso y alertas al 80% y 100%.
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="Ej. 1500000 (vacío para desactivar)"
+                  value={globalBudget}
+                  onChange={(e) => setGlobalBudget(e.target.value)}
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold outline-none focus:border-violet-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleSaveGlobalBudget()}
+                  className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900"
+                >
+                  Guardar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {view === 'profile' && (
+          <div className="flex flex-col gap-4">
+            <div className={detailCard}>
               <div className="flex items-center gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-slate-900 text-lg font-bold text-white uppercase shadow-xs dark:bg-white dark:text-slate-900">
-                  {initials}
+                <div className="relative">
+                  {avatarUrl ? (
+                    <img
+                      src={avatarUrl}
+                      alt="Foto de perfil"
+                      className="h-16 w-16 shrink-0 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xl font-bold uppercase text-white shadow-xs dark:bg-white dark:text-slate-900">
+                      {initials}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    disabled={savingAvatar}
+                    className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-violet-600 text-white shadow-md transition active:scale-95 disabled:opacity-60"
+                    aria-label="Cambiar foto de perfil"
+                  >
+                    <IoCameraOutline size={14} />
+                  </button>
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleAvatarChange}
+                  />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
                     {displayName || 'Usuario'}
                   </p>
                   <p className="truncate text-xs text-slate-400">{user?.email}</p>
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    disabled={savingAvatar}
+                    className="mt-1.5 text-[11px] font-bold text-violet-600 transition active:opacity-70 disabled:opacity-60 dark:text-violet-400"
+                  >
+                    {savingAvatar ? 'Subiendo foto…' : 'Cambiar foto de perfil'}
+                  </button>
                 </div>
               </div>
-              <div>
-                <label className="mb-1 block px-1 text-[11px] font-semibold text-slate-400">
-                  Nombre para mostrar
-                </label>
-                <div className="flex flex-col gap-2 sm:flex-row">
+
+              <form
+                onSubmit={handleSaveProfile}
+                className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 dark:border-slate-800"
+              >
+                <div>
+                  <label className="mb-1 block px-1 text-[11px] font-semibold text-slate-400">
+                    Nombre
+                  </label>
                   <input
                     type="text"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Tu nombre"
-                    className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold outline-none focus:border-violet-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold outline-none focus:border-violet-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
-                  <button
-                    type="submit"
-                    disabled={savingProfile || !displayName.trim()}
-                    className="w-full shrink-0 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-900 sm:w-auto"
-                  >
-                    {savingProfile ? 'Guardando...' : 'Guardar'}
-                  </button>
                 </div>
+                <div>
+                  <label className="mb-1 block px-1 text-[11px] font-semibold text-slate-400">
+                    Nombre de usuario
+                  </label>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
+                      @
+                    </span>
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="usuario"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-8 pr-4 text-xs font-semibold outline-none focus:border-violet-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <p className="mt-1 px-1 text-[10px] font-medium text-slate-400">
+                    De 3 a 20 caracteres: letras minúsculas, números, punto o guion bajo.
+                  </p>
+                </div>
+                <button
+                  type="submit"
+                  disabled={savingProfile || !displayName.trim()}
+                  className="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-900"
+                >
+                  {savingProfile ? 'Guardando...' : 'Guardar cambios'}
+                </button>
+              </form>
+            </div>
+
+            <div className={detailCard}>
+              <p className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-slate-800 dark:text-white">
+                <IoKeyOutline size={16} className="text-slate-500 dark:text-slate-400" />
+                Cambiar contraseña
+              </p>
+              <p className="mb-3 text-[11px] font-medium text-slate-400">
+                Usa al menos 6 caracteres.
+              </p>
+              <form onSubmit={handleChangePassword} className="flex flex-col gap-3">
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Nueva contraseña"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold outline-none focus:border-violet-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Confirmar contraseña"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold outline-none focus:border-violet-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+                <button
+                  type="submit"
+                  disabled={savingPassword || !newPassword || !confirmPassword}
+                  className="w-full rounded-xl bg-violet-600 py-2.5 text-xs font-bold text-white transition hover:bg-violet-700 disabled:opacity-50"
+                >
+                  {savingPassword ? 'Actualizando...' : 'Actualizar contraseña'}
+                </button>
+              </form>
+
+              <div className="my-4 flex items-center gap-3">
+                <span className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  o confirma por mensaje
+                </span>
+                <span className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
               </div>
-            </form>
+
+              <div className="flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void handleSendEmailReset()}
+                  disabled={sendingReset}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  Enviar enlace a mi correo
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -851,14 +1412,111 @@ export default function SettingsPage() {
         )}
 
         {view === 'about' && (
-          <div className={detailCard}>
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span className="font-medium">Versión de InvenEasy</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200">v0.6.0</span>
+          <div className="flex flex-col gap-3">
+            <div className={detailCard}>
+              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span className="font-medium">Versión de InvenEasy</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">
+                  v{ota.currentVersion || '1.0.0'}
+                </span>
+              </div>
+              <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span className="font-medium">Identificador</span>
+                <span className="font-mono text-[11px] text-slate-400">com.inven.easy</span>
+              </div>
+              <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
+                <div>
+                  <p className="text-xs font-bold text-slate-800 dark:text-white">Actualizaciones OTA</p>
+                  <p className="text-[11px] text-slate-400">
+                    {ota.status === 'ready'
+                      ? `Actualización lista (${ota.stagedBundle?.version || 'nueva'})`
+                      : ota.status === 'available' || ota.status === 'downloading'
+                        ? 'Descargando actualización OTA…'
+                        : ota.status === 'checking'
+                          ? 'Buscando actualizaciones…'
+                          : 'Al día con OtaKit'}
+                  </p>
+                </div>
+                {ota.status === 'ready' ? (
+                  <button
+                    type="button"
+                    onClick={() => void applyStagedUpdate()}
+                    className="rounded-xl bg-violet-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-violet-700"
+                  >
+                    Reiniciar y aplicar
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void checkAndDownloadUpdate()}
+                    disabled={ota.status === 'checking' || ota.status === 'downloading'}
+                    className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    Buscar OTA
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span className="font-medium">Identificador</span>
-              <span className="font-mono text-[11px] text-slate-400">com.founders.inveneasy</span>
+
+            <div className={detailCard}>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+                Novedades recientes
+              </p>
+              {otaNotes ? (
+                <p className="whitespace-pre-line text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {otaNotes}
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                  <li>• Finanzas con billeteras, etiquetas, gastos hormiga y comparativa mes a mes.</li>
+                  <li>• Presupuesto global mensual con alertas al 80% y 100%.</li>
+                  <li>• Armador de Outfits estilo Acloset y contador de usos en Clóset.</li>
+                  <li>• Horario "No molestar" y modo privacidad automático.</li>
+                </ul>
+              )}
+            </div>
+
+            <div className={detailCard}>
+              <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-400">
+                PQRS y Sugerencias
+              </p>
+              <p className="mb-3 text-[11px] text-slate-400">
+                Envíanos una petición, queja, reclamo, sugerencia o reporte de error.
+              </p>
+              <div className="flex flex-col gap-2.5">
+                <select
+                  value={pqrsType}
+                  onChange={(e: any) => setPqrsType(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                >
+                  <option value="Sugerencia">Sugerencia</option>
+                  <option value="Petición">Petición</option>
+                  <option value="Queja">Queja</option>
+                  <option value="Reclamo">Reclamo</option>
+                  <option value="Error">Reportar un error</option>
+                </select>
+                <textarea
+                  rows={3}
+                  placeholder="Cuéntanos los detalles..."
+                  value={pqrsMessage}
+                  onChange={(e) => setPqrsMessage(e.target.value)}
+                  className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+                <a
+                  href={`mailto:soporte@inveneasy.app?subject=${encodeURIComponent(
+                    `InvenEasy [${pqrsType}]`
+                  )}&body=${encodeURIComponent(pqrsMessage || 'Hola equipo de InvenEasy,')}`}
+                  onClick={() => {
+                    if (pqrsMessage.trim()) {
+                      toast.success('Abriendo tu app de correo con el mensaje listo')
+                    }
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900"
+                >
+                  <IoChatbubbleEllipsesOutline size={15} />
+                  <span>Enviar {pqrsType}</span>
+                </a>
+              </div>
             </div>
           </div>
         )}
@@ -878,9 +1536,17 @@ export default function SettingsPage() {
         onClick={() => setView('profile')}
         className={`${cardClass} flex items-center gap-3.5 p-4 text-left transition active:scale-[0.99]`}
       >
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-slate-900 text-lg font-bold uppercase text-white dark:bg-white dark:text-slate-900">
-          {initials}
-        </div>
+        {avatarUrl ? (
+          <img
+            src={avatarUrl}
+            alt="Foto de perfil"
+            className="h-14 w-14 shrink-0 rounded-full object-cover"
+          />
+        ) : (
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-slate-900 text-lg font-bold uppercase text-white dark:bg-white dark:text-slate-900">
+            {initials}
+          </div>
+        )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
             {displayName || 'Usuario'}
@@ -911,11 +1577,44 @@ export default function SettingsPage() {
       <div>
         <p className={sectionLabelClass}>Preferencias</p>
         <div className={`${cardClass} divide-y divide-slate-100 overflow-hidden dark:divide-slate-800`}>
+          {Capacitor.getPlatform() === 'android' && (
+            <div className="flex w-full items-center gap-3 px-4">
+              <span className="shrink-0 text-slate-600 dark:text-slate-300">
+                <IoPhonePortraitOutline size={18} />
+              </span>
+              <div className="min-w-0 flex-1 py-2.5">
+                <p className="text-xs font-bold text-slate-800 dark:text-white">Widget de inicio</p>
+                <p className="text-[10px] font-medium text-slate-400">
+                  Frase del día, botones y notificación fija
+                </p>
+              </div>
+              <LedSwitch
+                checked={widgetEnabled}
+                onChange={() => void handleToggleWidget()}
+                ariaLabel="Widget de inicio"
+              />
+            </div>
+          )}
+          <MenuRow
+            icon={<IoArchiveOutline size={18} />}
+            label="Limpieza de clóset"
+            onClick={() => void openClosetCleanup()}
+          />
+          <MenuRow
+            icon={<IoKeyOutline size={18} />}
+            label="Preferencias y privacidad"
+            onClick={() => setView('preferences')}
+          />
           <MenuRow
             icon={<IoMoonOutline size={18} />}
             label="Tema"
             value={theme === 'dark' ? 'Oscuro' : 'Claro'}
             onClick={() => setView('appearance')}
+          />
+          <MenuRow
+            icon={<IoStatsChartOutline size={18} />}
+            label="Estadísticas"
+            onClick={() => navigate('/stats')}
           />
           <MenuRow
             icon={<IoChatbubbleEllipsesOutline size={18} />}
@@ -969,6 +1668,16 @@ export default function SettingsPage() {
       >
         <IoLogOutOutline size={17} />
         <span>Cerrar sesión en este dispositivo</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => void handleDeleteAccount()}
+        disabled={deletingAccount}
+        className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-300/60 bg-transparent py-3 text-xs font-bold text-rose-600 transition hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/40 dark:text-rose-400 dark:hover:bg-rose-950/20"
+      >
+        <IoTrashOutline size={16} />
+        <span>{deletingAccount ? 'Eliminando cuenta…' : 'Eliminar cuenta permanentemente'}</span>
       </button>
     </div>
   )

@@ -33,7 +33,7 @@ public class InvenEasyWidgetProvider extends AppWidgetProvider {
     }
 
     private static PendingIntent actionIntent(Context context, String action, int requestCode) {
-        Intent intent = new Intent(context, MainActivity.class);
+        Intent intent = new Intent(context, QuickTransactionActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         intent.putExtra("inven_action", action);
         return PendingIntent.getActivity(
@@ -47,8 +47,23 @@ public class InvenEasyWidgetProvider extends AppWidgetProvider {
     private static void updateWidget(Context context, AppWidgetManager manager, int appWidgetId) {
         SharedPreferences prefs = context.getSharedPreferences(HomeWidgetPlugin.PREFS, Context.MODE_PRIVATE);
         String quote = prefs.getString("quote", "");
+        boolean enabled = prefs.getBoolean("widget_enabled", true);
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_inveneasy);
+
+        if (!enabled) {
+            views.setViewVisibility(R.id.widget_header, View.GONE);
+            views.setViewVisibility(R.id.widget_quote, View.GONE);
+            views.setViewVisibility(R.id.widget_quote_default, View.GONE);
+            views.setViewVisibility(R.id.widget_actions, View.GONE);
+            views.setViewVisibility(R.id.widget_disabled, View.VISIBLE);
+            manager.updateAppWidget(appWidgetId, views);
+            return;
+        }
+
+        views.setViewVisibility(R.id.widget_header, View.VISIBLE);
+        views.setViewVisibility(R.id.widget_disabled, View.GONE);
+        views.setViewVisibility(R.id.widget_actions, View.VISIBLE);
 
         if (quote.trim().isEmpty()) {
             views.setViewVisibility(R.id.widget_quote, View.GONE);

@@ -24,6 +24,7 @@ import { ensureDefaultCloset } from '../services/defaultCloset'
 import { confirmDialog } from '../stores/confirmStore'
 import { toast } from 'sonner'
 import ClosetInsights from '../components/ClosetInsights'
+import OutfitBuilder from '../components/OutfitBuilder'
 import type { ClosetCategory } from '../types'
 import { SkeletonLoader } from '../components/SkeletonLoader'
 
@@ -43,6 +44,7 @@ type OutfitSlot = {
 
 export default function ClosetPage() {
   const navigate = useNavigate()
+  const [closetTab, setClosetTab] = useState<'categories' | 'outfits'>('categories')
   const [searchQuery, setSearchQuery] = useState('')
   const [categories, setCategories] = useState<ClosetCategory[]>([])
   const [loading, setLoading] = useState(true)
@@ -248,6 +250,37 @@ export default function ClosetPage() {
           </button>
         </div>
       </div>
+
+      {/* Tabs: Categorías vs Armador de Outfits */}
+      <div className="flex rounded-2xl border border-slate-200/80 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
+        <button
+          type="button"
+          onClick={() => setClosetTab('categories')}
+          className={`flex-1 rounded-xl py-2 text-xs font-bold transition ${
+            closetTab === 'categories'
+              ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+              : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+          }`}
+        >
+          Categorías
+        </button>
+        <button
+          type="button"
+          onClick={() => setClosetTab('outfits')}
+          className={`flex-1 rounded-xl py-2 text-xs font-bold transition ${
+            closetTab === 'outfits'
+              ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+              : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+          }`}
+        >
+          Armador de Outfits
+        </button>
+      </div>
+
+      {closetTab === 'outfits' ? (
+        <OutfitBuilder />
+      ) : (
+        <>
 
       {/* Buscador */}
       <div className="relative">
@@ -480,6 +513,8 @@ export default function ClosetPage() {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   )

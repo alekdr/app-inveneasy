@@ -9,7 +9,6 @@ import {
   IoArrowForward,
   IoSearchOutline,
   IoRestaurantOutline,
-  IoStatsChartOutline,
   IoChatbubbleEllipsesOutline,
 } from 'react-icons/io5'
 import { triggerHaptic } from '../services/capacitor'
@@ -18,7 +17,6 @@ import { useAuthStore } from '../stores/authStore'
 import { getTodayQuote, QUOTES_CHANGED_EVENT } from '../services/dailyQuote'
 
 const spaces = [
-  { name: 'Estadísticas', description: 'Gastos, hábitos y prendas', path: '/stats', tag: 'Resumen', icon: <IoStatsChartOutline size={21} /> },
   { name: 'Rutinas', description: 'Tu día, paso a paso', path: '/routines', tag: 'Diario', icon: <IoCheckboxOutline size={21} /> },
   { name: 'Hábitos', description: 'Rachas y progreso medible', path: '/habits', tag: 'Enfoque', icon: <IoFlameOutline size={21} /> },
   { name: 'Calendario', description: 'Eventos, tareas y recordatorios', path: '/calendar', tag: 'Agenda', icon: <IoCalendarOutline size={21} /> },

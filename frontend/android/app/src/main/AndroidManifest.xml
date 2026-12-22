@@ -27,7 +27,23 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Vuelta de Google y del enlace de recuperación por correo -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.inven.easy" />
+            </intent-filter>
+
         </activity>
+
+        <!-- Cuadro rápido del widget: registra gasto o ingreso sin abrir la app -->
+        <activity
+            android:name=".QuickTransactionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:theme="@style/QuickEntryTheme" />
 
         <!-- Widget de inicio: resumen del día -->
         <receiver

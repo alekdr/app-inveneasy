@@ -1,7 +1,9 @@
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { SplashScreen } from '@capacitor/splash-screen'
+import { App as CapacitorApp } from '@capacitor/app'
+import { Browser } from '@capacitor/browser'
 import { useAuthStore } from './stores/authStore'
 import { initOtaKit } from './services/otakit'
 import { initPushNotifications, syncScheduledReminders } from './services/notifications'
@@ -10,7 +12,8 @@ import { setSyncUser } from './services/offline'
 import { ensureDefaultCloset } from './services/defaultCloset'
 import { warmOfflineCache } from './services/offline/warm-cache'
 import { syncOfflineQueue } from './services/offlineSync'
-import { updateHomeWidget, consumeHomeWidgetAction } from './services/homeWidget'
+import { updateHomeWidget, consumeHomeWidgetAction, clearHomeWidgetSession } from './services/homeWidget'
+import { handleAuthDeepLink } from './services/authLinks'
 
 // Layout
 import AppLayout from './components/AppLayout'
@@ -37,6 +40,7 @@ import SettingsPage from './pages/SettingsPage'
 import TrashPage from './pages/TrashPage'
 import QuotesPage from './pages/QuotesPage'
 import StatsPage from './pages/StatsPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 
 // Recibe la acción de los botones Gasto / Ingreso del widget de Android.
 function WidgetActionHandler() {
@@ -58,6 +62,31 @@ function WidgetActionHandler() {
   return null
 }
 
+// Recibe la vuelta de Google y del enlace de recuperación por correo (Android).
+function AuthDeepLinkHandler() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    let active = true
+    const process = async (url?: string | null) => {
+      if (!url) return
+      const kind = await handleAuthDeepLink(url)
+      if (!active || !kind) return
+      Browser.close().catch(() => {})
+      navigate(kind === 'reset' ? '/reset-password' : '/', { replace: true })
+    }
+    void CapacitorApp.getLaunchUrl().then((res) => process(res?.url))
+    const listener = CapacitorApp.addListener('appUrlOpen', (event) => {
+      void process(event.url)
+    })
+    return () => {
+      active = false
+      void listener.then((handle) => handle.remove())
+    }
+  }, [navigate])
+  return null
+}
+
 function App() {
   const initialize = useAuthStore((s) => s.initialize)
   const initialized = useAuthStore((s) => s.initialized)
@@ -70,6 +99,11 @@ function App() {
       SplashScreen.hide().catch(() => {})
     }
   }, [initialize])
+
+  // Sin sesión: no se guarda el token para el widget.
+  useEffect(() => {
+    if (initialized && !user) void clearHomeWidgetSession()
+  }, [initialized, user])
 
   // Notificaciones y usuario de sincronización offline
   useEffect(() => {
@@ -114,17 +148,48 @@ function App() {
     }
   }, [user])
 
+  const [privacyBlurActive, setPrivacyBlurActive] = useState(false)
+
+  useEffect(() => {
+    const updatePrivacyBlur = () => {
+      const enabled = localStorage.getItem('inven_privacy_blur') === 'true'
+      setPrivacyBlurActive(enabled && document.hidden)
+    }
+    const onBlur = () => {
+      if (localStorage.getItem('inven_privacy_blur') === 'true') {
+        setPrivacyBlurActive(true)
+      }
+    }
+    const onFocus = () => setPrivacyBlurActive(false)
+    document.addEventListener('visibilitychange', updatePrivacyBlur)
+    window.addEventListener('blur', onBlur)
+    window.addEventListener('focus', onFocus)
+    return () => {
+      document.removeEventListener('visibilitychange', updatePrivacyBlur)
+      window.removeEventListener('blur', onBlur)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [])
+
   return (
     <>
+      {privacyBlurActive && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-2xl transition-opacity"
+        />
+      )}
       <LaunchSplash ready={initialized} />
       {initialized && (
         <BrowserRouter>
           <BackButtonHandler />
           <WidgetActionHandler />
+          <AuthDeepLinkHandler />
           <UpdateBanner />
           <Routes>
             {/* Auth (sin layout) */}
             <Route path="/auth" element={!user ? <AuthPage /> : <Navigate to="/" />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
 
             {/* App principal (con layout + tab bar). Sin sesión no se entra. */}
             <Route element={user ? <AppLayout /> : <Navigate to="/auth" replace />}>

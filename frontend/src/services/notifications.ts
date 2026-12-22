@@ -71,7 +71,24 @@ export async function initPushNotifications(): Promise<boolean> {
       console.warn('Push registration error:', err)
     })
 
+/** Comprueba si una hora cae dentro del horario "No molestar" configurado por el usuario. */
+function isWithinQuietHours(date: Date = new Date()): boolean {
+  if (typeof localStorage === 'undefined') return false
+  if (localStorage.getItem('inven_dnd_enabled') !== 'true') return false
+  const start = localStorage.getItem('inven_dnd_start') || '22:00'
+  const end = localStorage.getItem('inven_dnd_end') || '07:00'
+  const [sh, sm] = start.split(':').map(Number)
+  const [eh, em] = end.split(':').map(Number)
+  if (Number.isNaN(sh) || Number.isNaN(eh)) return false
+  const cur = date.getHours() * 60 + date.getMinutes()
+  const sMin = sh * 60 + (sm || 0)
+  const eMin = eh * 60 + (em || 0)
+  if (sMin <= eMin) return cur >= sMin && cur < eMin
+  return cur >= sMin || cur < eMin
+}
+
     PushNotifications.addListener('pushNotificationReceived', (notification) => {
+      if (isWithinQuietHours()) return
       // App en primer plano: mostrar como notificación local para no perderla
       LocalNotifications.schedule({
         notifications: [

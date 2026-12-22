@@ -273,6 +273,28 @@ export default function HabitsPage() {
   const progressPercent = total > 0 ? Math.round((completed / total) * 100) : 0
   const maxStreak = habits.reduce((max, h) => Math.max(max, h.current_streak || 0), 0)
   const pendingHabits = habits.filter((h) => h.status === 'pending')
+  const todayKey = new Date().toISOString().split('T')[0]
+  const [moods, setMoods] = useState<Record<string, { emoji: string; label: string; completed: number }>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('inven_daily_moods') || '{}')
+    } catch {
+      return {}
+    }
+  })
+  const todayMood = moods[todayKey]
+  const moodOptions = [
+    { emoji: '😫', label: 'Agotado' },
+    { emoji: '😕', label: 'Bajo' },
+    { emoji: '😐', label: 'Normal' },
+    { emoji: '🙂', label: 'Bien' },
+    { emoji: '⚡', label: 'Con energía' },
+  ]
+  const handleSelectMood = (emoji: string, label: string) => {
+    const next = { ...moods, [todayKey]: { emoji, label, completed } }
+    setMoods(next)
+    localStorage.setItem('inven_daily_moods', JSON.stringify(next))
+    toast.success(`Ánimo de hoy guardado: ${emoji} ${label}`)
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -294,6 +316,42 @@ export default function HabitsPage() {
           <Add size={16} />
           <span>Crear hábito</span>
         </button>
+      </div>
+
+      {/* Nivel de energía / ánimo diario */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-xs font-bold text-slate-900 dark:text-white">¿Cómo te sientes hoy?</p>
+            <p className="text-[11px] text-slate-400">
+              {todayMood
+                ? `Hoy: ${todayMood.emoji} ${todayMood.label} • ${completed} hábitos cumplidos`
+                : 'Registra tu energía para cruzarla con tus hábitos'}
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-5 gap-2">
+          {moodOptions.map((m) => {
+            const active = todayMood?.emoji === m.emoji
+            return (
+              <button
+                key={m.emoji}
+                type="button"
+                onClick={() => handleSelectMood(m.emoji, m.label)}
+                className={`flex flex-col items-center rounded-2xl border py-2 text-center transition active:scale-95 ${
+                  active
+                    ? 'border-violet-500 bg-violet-50 dark:border-violet-500 dark:bg-violet-950/40'
+                    : 'border-slate-200/80 bg-slate-50/50 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800/40'
+                }`}
+              >
+                <span className="text-lg">{m.emoji}</span>
+                <span className="mt-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                  {m.label}
+                </span>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {/* Cards de Resumen & Rachas */}

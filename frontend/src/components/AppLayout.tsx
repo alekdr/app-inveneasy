@@ -47,6 +47,7 @@ export default function AppLayout() {
   const location = useLocation()
   const [isSpotlightOpen, setIsSpotlightOpen] = useState(false)
   const initials = (user?.user_metadata?.display_name || user?.email || 'U').charAt(0).toUpperCase()
+  const avatarUrl = (user?.user_metadata?.avatar_url as string | undefined) || ''
 
   // Atajo de teclado (Cmd+K / Ctrl+K) y evento personalizado
   useEffect(() => {
@@ -158,9 +159,17 @@ export default function AppLayout() {
         <div className="rounded-[22px] border border-[var(--line)] bg-[var(--surface-muted)] p-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full aurora-fill text-xs font-black text-white">
-                {initials}
-              </div>
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt=""
+                  className="h-9 w-9 shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full aurora-fill text-xs font-black text-white">
+                  {initials}
+                </div>
+              )}
               <div className="min-w-0">
                 <p className="truncate text-xs font-bold text-[var(--text)]">
                   {user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Invitado'}

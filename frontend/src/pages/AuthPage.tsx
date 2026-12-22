@@ -5,6 +5,11 @@ import {
   IoEyeSharp as Eye,
   IoEyeOffSharp as EyeOff,
 } from 'react-icons/io5'
+import { FcGoogle } from 'react-icons/fc'
+import { Capacitor } from '@capacitor/core'
+import { Browser } from '@capacitor/browser'
+import { supabase } from '../services/supabase'
+import { authRedirectUrl } from '../services/authLinks'
 import loginHero from '../assets/login-hero.jpg'
 
 function AuthSwitch({ isLogin, onChange }: { isLogin: boolean; onChange: (login: boolean) => void }) {
@@ -38,6 +43,31 @@ function AuthSwitch({ isLogin, onChange }: { isLogin: boolean; onChange: (login:
   )
 }
 
+function authErrorMessage(err: any, fallback: string): string {
+  const msg: string = err?.message || ''
+  const lower = msg.toLowerCase()
+  if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('fetch')) {
+    return 'No pudimos conectar. Revisa tu conexión e inténtalo de nuevo.'
+  }
+  if (msg.includes('Invalid login credentials')) return 'Correo o contraseña incorrectos.'
+  if (msg.includes('User already registered')) return 'Este correo ya tiene una cuenta. Prueba a iniciar sesión.'
+  if (msg.includes('Password should be at least')) return 'La contraseña debe tener al menos 6 caracteres.'
+  if (lower.includes('signups not allowed')) return 'No hay una cuenta con ese número. Regístrate primero.'
+  if (lower.includes('invalid phone') || lower.includes('phone number')) {
+    return 'Número inválido. Escribe el código de país, por ejemplo +57 300 123 4567.'
+  }
+  if (lower.includes('provider') || lower.includes('sms')) {
+    return 'El acceso por SMS no está disponible en este momento.'
+  }
+  if (lower.includes('rate limit') || lower.includes('too many')) {
+    return 'Demasiados intentos. Espera un momento e inténtalo de nuevo.'
+  }
+  if (lower.includes('expired') || lower.includes('invalid otp') || lower.includes('invalid token')) {
+    return 'Código incorrecto o vencido.'
+  }
+  return msg || fallback
+}
+
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true)
   const [email, setEmail] = useState('')
@@ -45,18 +75,33 @@ export default function AuthPage() {
   const [displayName, setDisplayName] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
+
+  // Google
+  const [googleLoading, setGoogleLoading] = useState(false)
+
+  // Recuperar contraseña
+  const [forgot, setForgot] = useState(false)
+  const [forgotEmail, setForgotEmail] = useState('')
+  const [forgotLoading, setForgotLoading] = useState(false)
 
   const { signIn, signUp, loading } = useAuthStore()
   const navigate = useNavigate()
 
+  const resetMessages = () => {
+    setError('')
+    setInfo('')
+  }
+
   const changeMode = (login: boolean) => {
     setIsLogin(login)
-    setError('')
+    setForgot(false)
+    resetMessages()
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setError('')
+    resetMessages()
 
     try {
       if (isLogin) {
@@ -70,20 +115,79 @@ export default function AuthPage() {
       }
       navigate('/')
     } catch (err: any) {
-      const msg = err?.message || ''
-      if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.toLowerCase().includes('fetch')) {
-        setError('No pudimos conectar. Revisa tu conexión e inténtalo de nuevo.')
-      } else if (msg.includes('Invalid login credentials')) {
-        setError('Correo o contraseña incorrectos.')
-      } else if (msg.includes('User already registered')) {
-        setError('Este correo ya tiene una cuenta. Prueba a iniciar sesión.')
-      } else if (msg.includes('Password should be at least')) {
-        setError('La contraseña debe tener al menos 6 caracteres.')
-      } else {
-        setError(msg || 'No se pudo completar la acción. Inténtalo de nuevo.')
-      }
+      setError(authErrorMessage(err, 'No se pudo completar la acción. Inténtalo de nuevo.'))
     }
   }
+
+  // ===== TELÉFONO (SMS) =====
+  // ===== GOOGLE =====
+  const handleGoogle = async () => {
+    resetMessages()
+    setGoogleLoading(true)
+    try {
+      const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: authRedirectUrl('oauth'),
+          skipBrowserRedirect: Capacitor.isNativePlatform(),
+        },
+      })
+      if (oauthError) throw oauthError
+      if (Capacitor.isNativePlatform() && data?.url) {
+        await Browser.open({ url: data.url })
+      }
+    } catch (err: any) {
+      setError(authErrorMessage(err, 'No se pudo iniciar sesión con Google'))
+    } finally {
+      setGoogleLoading(false)
+    }
+  }
+
+  // ===== RECUPERAR CONTRASEÑA =====
+  const openForgot = () => {
+    setForgot(true)
+    setForgotEmail(email)
+    resetMessages()
+  }
+
+  const handleSendRecoveryEmail = async (e: React.FormEvent) => {
+    e.preventDefault()
+    resetMessages()
+    if (!forgotEmail.trim()) {
+      setError('Escribe tu correo.')
+      return
+    }
+    setForgotLoading(true)
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+        forgotEmail.trim(),
+        { redirectTo: authRedirectUrl('recovery') }
+      )
+      if (resetError) throw resetError
+      setInfo('Si el correo tiene una cuenta, te llegará un enlace para crear una nueva contraseña.')
+    } catch (err: any) {
+      setError(authErrorMessage(err, 'No se pudo enviar el correo'))
+    } finally {
+      setForgotLoading(false)
+    }
+  }
+
+  const inputClass =
+    'mt-1 w-full border-0 border-b border-[var(--line-strong)] bg-transparent px-0 py-2.5 text-sm font-medium text-[var(--text)] outline-none transition placeholder:text-[var(--text-muted)]/70 focus:border-[var(--accent)]'
+  const labelClass = 'text-[11px] font-semibold text-[var(--text-muted)]'
+  const primaryButtonClass =
+    'pressable mt-1 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--accent-deep)] py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-[var(--accent)] active:scale-[0.99] disabled:opacity-70'
+
+  const heading = forgot
+    ? 'Recupera tu cuenta.'
+    : isLogin
+      ? 'Inicia sesión.'
+      : 'Crea tu cuenta.'
+  const subtitle = forgot
+    ? 'Te enviamos un enlace al correo para crear una contraseña nueva.'
+    : isLogin
+      ? 'Entra con los datos que usaste al registrarte.'
+      : 'Usa tu correo o tu cuenta de Google para empezar.'
 
   return (
     <div className="relative flex min-h-dvh items-center justify-center bg-[var(--bg-main)] px-4 py-6">
@@ -139,113 +243,185 @@ export default function AuthPage() {
                 alt="InvenEasy"
                 className="mx-auto mb-3 h-12 w-12 rounded-[18px] object-contain md:mb-4 md:h-14 md:w-14 md:rounded-[20px]"
               />
-              <h2 className="display text-2xl font-bold text-[var(--text)]">
-                {isLogin ? 'Inicia sesión.' : 'Crea tu cuenta.'}
-              </h2>
-              <p className="mx-auto mt-1.5 max-w-[260px] text-xs font-medium leading-relaxed text-[var(--text-muted)]">
-                {isLogin
-                  ? 'Entra con los datos que usaste al registrarte.'
-                  : 'Elige un correo y una contraseña para empezar.'}
+              <h2 className="display text-2xl font-bold text-[var(--text)]">{heading}</h2>
+              <p className="mx-auto mt-1.5 max-w-[270px] text-xs font-medium leading-relaxed text-[var(--text-muted)]">
+                {subtitle}
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 md:gap-4">
-              {!isLogin && (
-                <div>
-                  <label htmlFor="auth-name" className="text-[11px] font-semibold text-[var(--text-muted)]">
-                    Nombre
-                  </label>
-                  <input
-                    id="auth-name"
-                    type="text"
-                    autoComplete="name"
-                    placeholder="Tu nombre"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    className="mt-1 w-full border-0 border-b border-[var(--line-strong)] bg-transparent px-0 py-2.5 text-sm font-medium text-[var(--text)] outline-none transition placeholder:text-[var(--text-muted)]/70 focus:border-[var(--accent)]"
-                  />
-                </div>
-              )}
+            {forgot ? (
+              <div className="flex flex-col gap-3.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgot(false)
+                    resetMessages()
+                  }}
+                  className="self-start text-[11px] font-bold text-[var(--accent-deep)] hover:underline"
+                >
+                  ← Volver a iniciar sesión
+                </button>
 
-              <div>
-                <label htmlFor="auth-email" className="text-[11px] font-semibold text-[var(--text-muted)]">
-                  Correo
-                </label>
-                <input
-                  id="auth-email"
-                  type="email"
-                  autoComplete="email"
-                  inputMode="email"
-                  placeholder="correo@ejemplo.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="mt-1 w-full border-0 border-b border-[var(--line-strong)] bg-transparent px-0 py-2.5 text-sm font-medium text-[var(--text)] outline-none transition placeholder:text-[var(--text-muted)]/70 focus:border-[var(--accent)]"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="auth-password" className="text-[11px] font-semibold text-[var(--text-muted)]">
-                  Contraseña
-                </label>
-                <div className="relative">
-                  <input
-                    id="auth-password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete={isLogin ? 'current-password' : 'new-password'}
-                    placeholder={isLogin ? 'Tu contraseña' : 'Mínimo 6 caracteres'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    minLength={6}
-                    className="mt-1 w-full border-0 border-b border-[var(--line-strong)] bg-transparent py-2.5 pr-10 text-sm font-medium text-[var(--text)] outline-none transition placeholder:text-[var(--text-muted)]/70 focus:border-[var(--accent)]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="pressable absolute right-0 top-1/2 -translate-y-1/2 rounded-lg p-2 text-[var(--text-muted)]"
-                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                  >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                <form onSubmit={handleSendRecoveryEmail} className="flex flex-col gap-3.5">
+                  <div>
+                    <label htmlFor="forgot-email" className={labelClass}>Correo</label>
+                    <input
+                      id="forgot-email"
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      placeholder="correo@ejemplo.com"
+                      value={forgotEmail}
+                      onChange={(e) => setForgotEmail(e.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+                  <button type="submit" disabled={forgotLoading} className={primaryButtonClass}>
+                    {forgotLoading ? (
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                    ) : (
+                      'Enviar enlace a mi correo'
+                    )}
                   </button>
-                </div>
-              </div>
+                </form>
 
-              {error && (
-                <p role="alert" className="rounded-2xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3 py-2 text-xs font-semibold text-[var(--danger)]">
-                  {error}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="pressable mt-1 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--accent-deep)] py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-[var(--accent)] active:scale-[0.99] disabled:opacity-70"
-              >
-                {loading ? (
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                ) : isLogin ? (
-                  'Entrar'
-                ) : (
-                  'Crear cuenta'
+                {error && (
+                  <p role="alert" className="rounded-2xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3 py-2 text-xs font-semibold text-[var(--danger)]">
+                    {error}
+                  </p>
                 )}
-              </button>
-            </form>
+                {info && (
+                  <p role="status" className="rounded-2xl border border-emerald-300/50 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:border-emerald-700/40 dark:bg-emerald-950/30 dark:text-emerald-300">
+                    {info}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <>
+                <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 md:gap-4">
+                    {!isLogin && (
+                      <div>
+                        <label htmlFor="auth-name" className={labelClass}>Nombre</label>
+                        <input
+                          id="auth-name"
+                          type="text"
+                          autoComplete="name"
+                          placeholder="Tu nombre"
+                          value={displayName}
+                          onChange={(e) => setDisplayName(e.target.value)}
+                          className={inputClass}
+                        />
+                      </div>
+                    )}
+
+                    <div>
+                      <label htmlFor="auth-email" className={labelClass}>Correo</label>
+                      <input
+                        id="auth-email"
+                        type="email"
+                        autoComplete="email"
+                        inputMode="email"
+                        placeholder="correo@ejemplo.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        className={inputClass}
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <label htmlFor="auth-password" className={labelClass}>Contraseña</label>
+                        {isLogin && (
+                          <button
+                            type="button"
+                            onClick={openForgot}
+                            className="text-[11px] font-semibold text-[var(--accent-deep)] hover:underline"
+                          >
+                            ¿Olvidaste tu contraseña?
+                          </button>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <input
+                          id="auth-password"
+                          type={showPassword ? 'text' : 'password'}
+                          autoComplete={isLogin ? 'current-password' : 'new-password'}
+                          placeholder={isLogin ? 'Tu contraseña' : 'Mínimo 6 caracteres'}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          required
+                          minLength={6}
+                          className={`${inputClass} pr-10`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          className="pressable absolute right-0 top-1/2 -translate-y-1/2 rounded-lg p-2 text-[var(--text-muted)]"
+                          aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                        >
+                          {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {error && (
+                      <p role="alert" className="rounded-2xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3 py-2 text-xs font-semibold text-[var(--danger)]">
+                        {error}
+                      </p>
+                    )}
+
+                    <button type="submit" disabled={loading} className={primaryButtonClass}>
+                      {loading ? (
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                      ) : isLogin ? (
+                        'Entrar'
+                      ) : (
+                        'Crear cuenta'
+                      )}
+                    </button>
+                  </form>
+
+                <div className="my-4 flex items-center gap-3">
+                  <span className="h-px flex-1 bg-[var(--line)]" />
+                  <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                    o continúa con
+                  </span>
+                  <span className="h-px flex-1 bg-[var(--line)]" />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void handleGoogle()}
+                  disabled={googleLoading}
+                  className="pressable flex w-full items-center justify-center gap-2.5 rounded-full border border-[var(--line-strong)] bg-[var(--bg-elevated)] py-3 text-sm font-bold text-[var(--text)] transition hover:bg-[var(--surface-muted)] active:scale-[0.99] disabled:opacity-70"
+                >
+                  {googleLoading ? (
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--text-muted)]/40 border-t-[var(--text)]" />
+                  ) : (
+                    <FcGoogle size={18} />
+                  )}
+                  Continuar con Google
+                </button>
+              </>
+            )}
 
             <div className="mt-5 md:hidden">
               <AuthSwitch isLogin={isLogin} onChange={changeMode} />
             </div>
 
-            <p className="mt-4 text-center text-xs text-[var(--text-muted)]">
-              {isLogin ? '¿Aún no tienes cuenta?' : '¿Ya tienes una cuenta?'}{' '}
-              <button
-                type="button"
-                onClick={() => changeMode(!isLogin)}
-                className="font-bold text-[var(--accent-deep)] hover:underline"
-              >
-                {isLogin ? 'Regístrate' : 'Inicia sesión'}
-              </button>
-            </p>
+            {!forgot && (
+              <p className="mt-4 text-center text-xs text-[var(--text-muted)]">
+                {isLogin ? '¿Aún no tienes cuenta?' : '¿Ya tienes una cuenta?'}{' '}
+                <button
+                  type="button"
+                  onClick={() => changeMode(!isLogin)}
+                  className="font-bold text-[var(--accent-deep)] hover:underline"
+                >
+                  {isLogin ? 'Regístrate' : 'Inicia sesión'}
+                </button>
+              </p>
+            )}
           </div>
         </div>
       </div>
