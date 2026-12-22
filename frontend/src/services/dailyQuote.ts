@@ -1,3 +1,5 @@
+import { supabase } from './supabase'
+
 const STORAGE_KEY = 'inven_daily_quotes'
 export const QUOTES_CHANGED_EVENT = 'inven_quotes_changed'
 
@@ -19,7 +21,27 @@ export function saveQuotes(quotes: string[]): string[] {
     // sin almacenamiento local: se mantiene en memoria en quien llama
   }
   window.dispatchEvent(new CustomEvent(QUOTES_CHANGED_EVENT))
+  if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+    void supabase.auth.updateUser({ data: { daily_quotes: clean } }).catch(() => {})
+  }
   return clean
+}
+
+/** Sincroniza las frases guardadas en la nube (user_metadata) hacia el dispositivo. */
+export function syncQuotesFromUser(user: { user_metadata?: Record<string, any> } | null | undefined): void {
+  const remote = user?.user_metadata?.daily_quotes
+  if (!Array.isArray(remote)) return
+  const clean = remote.filter((q): q is string => typeof q === 'string' && q.trim().length > 0)
+  try {
+    const current = localStorage.getItem(STORAGE_KEY)
+    const next = JSON.stringify(clean)
+    if (current !== next) {
+      localStorage.setItem(STORAGE_KEY, next)
+      window.dispatchEvent(new CustomEvent(QUOTES_CHANGED_EVENT))
+    }
+  } catch {
+    // ignore
+  }
 }
 
 export function addQuote(text: string): string[] {

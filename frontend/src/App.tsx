@@ -6,6 +6,8 @@ import { App as CapacitorApp } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import { useAuthStore } from './stores/authStore'
 import { initOtaKit } from './services/otakit'
+import { syncQuotesFromUser } from './services/dailyQuote'
+import { supabase } from './services/supabase'
 import { initPushNotifications, syncScheduledReminders } from './services/notifications'
 import { flushPendingDeletes } from './services/api'
 import { setSyncUser } from './services/offline'
@@ -138,7 +140,16 @@ function App() {
       void updateHomeWidget()
     }
     const onVisible = () => {
-      if (document.visibilityState === 'visible') refreshWidget()
+      if (document.visibilityState === 'visible') {
+        refreshWidget()
+        if (navigator.onLine !== false) {
+          void supabase.auth.refreshSession().catch(() => {})
+        }
+      }
+    }
+    syncQuotesFromUser(user)
+    if (user && navigator.onLine !== false) {
+      void supabase.auth.refreshSession().catch(() => {})
     }
     window.addEventListener('inven_transaction_created', refreshWidget)
     window.addEventListener('inven_widget_refresh', refreshWidget)

@@ -196,7 +196,7 @@ export default function AppLayout() {
           style={{ paddingTop: 'max(var(--sat), 28px)' }}
         >
           <div className="pointer-events-auto max-w-6xl w-full mx-auto flex justify-end">
-            <SyncStatusBadge />
+            {!location.pathname.startsWith('/social') && <SyncStatusBadge />}
           </div>
         </div>
         <main
