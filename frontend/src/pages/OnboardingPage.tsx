@@ -28,7 +28,7 @@ export default function OnboardingPage() {
     try {
       const cleanUser = username.trim().replace(/^@/, '')
       const displayName = `${firstName.trim()} ${lastName.trim()}`.trim()
-      const { error } = await supabase.auth.updateUser({
+      const { data: updated, error } = await supabase.auth.updateUser({
         data: {
           first_name: firstName.trim(),
           last_name: lastName.trim(),
@@ -40,6 +40,10 @@ export default function OnboardingPage() {
         },
       })
       if (error) throw error
+      if (updated?.user) {
+        useAuthStore.setState({ user: updated.user })
+        localStorage.setItem(`inven_onboarding_done_${updated.user.id}`, 'true')
+      }
       toast.success('¡Perfil completado!')
       navigate('/', { replace: true })
     } catch (err: any) {

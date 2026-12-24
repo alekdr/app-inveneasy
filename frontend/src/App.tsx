@@ -182,6 +182,8 @@ function App() {
                 !user ? (
                   <Navigate to="/auth" replace />
                 ) : !user.user_metadata?.onboarding_completed &&
+                  localStorage.getItem(`inven_onboarding_done_${user.id}`) !== 'true' &&
+                  !user.user_metadata?.display_name &&
                   !(
                     user.user_metadata?.first_name &&
                     user.user_metadata?.last_name &&
