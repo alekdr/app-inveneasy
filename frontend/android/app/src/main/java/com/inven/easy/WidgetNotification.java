@@ -56,15 +56,13 @@ public class WidgetNotification {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        String title = context.getString(R.string.app_name) + " · " + context.getString(R.string.widget_subtitle);
         String body = quote == null || quote.trim().isEmpty()
             ? context.getString(R.string.widget_notification_empty)
             : "“" + quote + "”";
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_inveneasy)
-            .setContentTitle(title)
-            .setContentText(body)
+            .setContentTitle(body)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(pendingIntent)
             .setOnlyAlertOnce(true)

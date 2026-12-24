@@ -163,6 +163,9 @@ export default function QuotesPage() {
                 key={index}
                 className="flex items-center gap-2 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
               >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-[11px] font-extrabold text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">
+                  {index + 1}
+                </span>
                 <p className="min-w-0 flex-1 whitespace-pre-line break-words text-xs font-semibold text-slate-700 dark:text-slate-200">
                   {quote}
                 </p>

@@ -59,7 +59,6 @@ public class InvenEasyWidgetProvider extends AppWidgetProvider {
             views.setViewVisibility(R.id.widget_header, View.GONE);
             views.setViewVisibility(R.id.widget_quote, View.GONE);
             views.setViewVisibility(R.id.widget_quote_default, View.GONE);
-            views.setViewVisibility(R.id.widget_actions, View.GONE);
             views.setViewVisibility(R.id.widget_disabled, View.VISIBLE);
             manager.updateAppWidget(appWidgetId, views);
             return;
@@ -67,7 +66,6 @@ public class InvenEasyWidgetProvider extends AppWidgetProvider {
 
         views.setViewVisibility(R.id.widget_header, View.VISIBLE);
         views.setViewVisibility(R.id.widget_disabled, View.GONE);
-        views.setViewVisibility(R.id.widget_actions, View.VISIBLE);
 
         if (quote.trim().isEmpty()) {
             views.setViewVisibility(R.id.widget_quote, View.GONE);
@@ -77,9 +75,6 @@ public class InvenEasyWidgetProvider extends AppWidgetProvider {
             views.setViewVisibility(R.id.widget_quote_default, View.GONE);
             views.setTextViewText(R.id.widget_quote, "“" + quote + "”");
         }
-
-        views.setOnClickPendingIntent(R.id.widget_btn_expense, actionIntent(context, "expense", 1));
-        views.setOnClickPendingIntent(R.id.widget_btn_income, actionIntent(context, "income", 2));
 
         manager.updateAppWidget(appWidgetId, views);
     }

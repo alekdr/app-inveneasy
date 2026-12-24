@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { SplashScreen } from '@capacitor/splash-screen'
 import { App as CapacitorApp } from '@capacitor/app'
@@ -14,7 +14,7 @@ import { setSyncUser } from './services/offline'
 import { ensureDefaultCloset } from './services/defaultCloset'
 import { warmOfflineCache } from './services/offline/warm-cache'
 import { syncOfflineQueue } from './services/offlineSync'
-import { updateHomeWidget, consumeHomeWidgetAction, clearHomeWidgetSession } from './services/homeWidget'
+import { updateHomeWidget } from './services/homeWidget'
 import { handleAuthDeepLink } from './services/authLinks'
 
 // Layout
@@ -23,48 +23,27 @@ import BackButtonHandler from './components/BackButtonHandler'
 import LaunchSplash from './components/LaunchSplash'
 import UpdateBanner from './components/UpdateBanner'
 
-// Pages
+// Pages (lazy-loaded para carga inicial rápida)
 import DashboardPage from './pages/DashboardPage'
 import AuthPage from './pages/AuthPage'
-import ClosetPage from './pages/ClosetPage'
-import SubcategoriesPage from './pages/SubcategoriesPage'
-import ItemsPage from './pages/ItemsPage'
-import RoutinesPage from './pages/RoutinesPage'
-import FinancesPage from './pages/FinancesPage'
-import HabitsPage from './pages/HabitsPage'
-import CalendarPage from './pages/CalendarPage'
-import WishlistPage from './pages/WishlistPage'
-import GoalsPage from './pages/GoalsPage'
-import RecipesPage from './pages/RecipesPage'
-import RecipeDetailPage from './pages/RecipeDetailPage'
-import RecipeFormPage from './pages/RecipeFormPage'
-import SettingsPage from './pages/SettingsPage'
-import TrashPage from './pages/TrashPage'
-import QuotesPage from './pages/QuotesPage'
-import StatsPage from './pages/StatsPage'
-import ResetPasswordPage from './pages/ResetPasswordPage'
-import OnboardingPage from './pages/OnboardingPage'
-import SocialPage from './pages/SocialPage'
-
-// Recibe la acción de los botones Gasto / Ingreso del widget de Android.
-function WidgetActionHandler() {
-  const navigate = useNavigate()
-  useEffect(() => {
-    const check = async () => {
-      const action = await consumeHomeWidgetAction()
-      if (action) {
-        navigate('/finances', { state: { create: 'transaction', type: action } })
-      }
-    }
-    void check()
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void check()
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [navigate])
-  return null
-}
+const ClosetPage = lazy(() => import('./pages/ClosetPage'))
+const SubcategoriesPage = lazy(() => import('./pages/SubcategoriesPage'))
+const ItemsPage = lazy(() => import('./pages/ItemsPage'))
+const RoutinesPage = lazy(() => import('./pages/RoutinesPage'))
+const FinancesPage = lazy(() => import('./pages/FinancesPage'))
+const HabitsPage = lazy(() => import('./pages/HabitsPage'))
+const CalendarPage = lazy(() => import('./pages/CalendarPage'))
+const WishlistPage = lazy(() => import('./pages/WishlistPage'))
+const GoalsPage = lazy(() => import('./pages/GoalsPage'))
+const RecipesPage = lazy(() => import('./pages/RecipesPage'))
+const RecipeDetailPage = lazy(() => import('./pages/RecipeDetailPage'))
+const RecipeFormPage = lazy(() => import('./pages/RecipeFormPage'))
+const SettingsPage = lazy(() => import('./pages/SettingsPage'))
+const TrashPage = lazy(() => import('./pages/TrashPage'))
+const QuotesPage = lazy(() => import('./pages/QuotesPage'))
+const StatsPage = lazy(() => import('./pages/StatsPage'))
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
 
 // Recibe la vuelta de Google y del enlace de recuperación por correo (Android).
 function AuthDeepLinkHandler() {
@@ -104,10 +83,7 @@ function App() {
     }
   }, [initialize])
 
-  // Sin sesión: no se guarda el token para el widget.
-  useEffect(() => {
-    if (initialized && !user) void clearHomeWidgetSession()
-  }, [initialized, user])
+
 
   // Notificaciones y usuario de sincronización offline
   useEffect(() => {
@@ -131,17 +107,13 @@ function App() {
       }
       // Copia local de todas las secciones para poder usarlas sin conexión.
       await warmOfflineCache()
-      // Actualiza el widget de Android con el resumen de hoy.
       await updateHomeWidget()
     }
     run()
 
-    const refreshWidget = () => {
-      void updateHomeWidget()
-    }
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
-        refreshWidget()
+        void updateHomeWidget()
         if (navigator.onLine !== false) {
           void supabase.auth.refreshSession().catch(() => {})
         }
@@ -151,12 +123,8 @@ function App() {
     if (user && navigator.onLine !== false) {
       void supabase.auth.refreshSession().catch(() => {})
     }
-    window.addEventListener('inven_transaction_created', refreshWidget)
-    window.addEventListener('inven_widget_refresh', refreshWidget)
     document.addEventListener('visibilitychange', onVisible)
     return () => {
-      window.removeEventListener('inven_transaction_created', refreshWidget)
-      window.removeEventListener('inven_widget_refresh', refreshWidget)
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [user])
@@ -196,9 +164,9 @@ function App() {
       {initialized && (
         <BrowserRouter>
           <BackButtonHandler />
-          <WidgetActionHandler />
           <AuthDeepLinkHandler />
           <UpdateBanner />
+          <Suspense fallback={null}>
           <Routes>
             {/* Auth (sin layout) */}
             <Route path="/auth" element={!user ? <AuthPage /> : <Navigate to="/" />} />
@@ -228,7 +196,6 @@ function App() {
               }
             >
               <Route path="/" element={<DashboardPage />} />
-              <Route path="/social" element={<SocialPage />} />
               <Route path="/stats" element={<StatsPage />} />
 
               {/* Flujo Armario */}
@@ -264,6 +231,7 @@ function App() {
               <Route path="/quotes" element={<QuotesPage />} />
             </Route>
           </Routes>
+          </Suspense>
         </BrowserRouter>
       )}
     </>

@@ -134,9 +134,8 @@ export default function AppLayout() {
                 <NavLink
                   key={item.path}
                   to={item.path}
-                  className={`pressable relative flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-xs font-semibold transition-colors ${
-                    isActive ? 'text-[var(--text)]' : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                  }`}
+                  className={`pressable relative flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-xs font-semibold transition-colors ${isActive ? 'text-[var(--text)]' : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
                 >
                   {isActive && (
                     <motion.div
@@ -196,7 +195,7 @@ export default function AppLayout() {
           style={{ paddingTop: 'max(var(--sat), 28px)' }}
         >
           <div className="pointer-events-auto max-w-6xl w-full mx-auto flex justify-end">
-            {!location.pathname.startsWith('/social') && <SyncStatusBadge />}
+            <SyncStatusBadge />
           </div>
         </div>
         <main
@@ -208,9 +207,7 @@ export default function AppLayout() {
           <Outlet />
         </main>
 
-        {!location.pathname.startsWith('/social') && (
-          <div className="md:hidden"><BottomTabBar /></div>
-        )}
+        <div className="md:hidden"><BottomTabBar /></div>
       </div>
 
       <SpotlightSearch isOpen={isSpotlightOpen} onClose={() => setIsSpotlightOpen(false)} />

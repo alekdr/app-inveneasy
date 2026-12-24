@@ -1585,7 +1585,7 @@ export default function SettingsPage() {
               <div className="min-w-0 flex-1 py-2.5">
                 <p className="text-xs font-bold text-slate-800 dark:text-white">Widget de inicio</p>
                 <p className="text-[10px] font-medium text-slate-400">
-                  Frase del día, botones y notificación fija
+                  Frase del día y notificación fija
                 </p>
               </div>
               <LedSwitch

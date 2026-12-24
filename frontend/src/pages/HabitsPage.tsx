@@ -9,6 +9,7 @@ import {
   IoCloseCircleSharp as CloseCircle,
   IoAlertCircleOutline as WarningIcon,
 } from 'react-icons/io5'
+import { BatteryLow, Frown, Meh, Smile, Zap } from 'lucide-react'
 import {
   fetchHabits,
   createHabit,
@@ -283,17 +284,17 @@ export default function HabitsPage() {
   })
   const todayMood = moods[todayKey]
   const moodOptions = [
-    { emoji: '😫', label: 'Agotado' },
-    { emoji: '😕', label: 'Bajo' },
-    { emoji: '😐', label: 'Normal' },
-    { emoji: '🙂', label: 'Bien' },
-    { emoji: '⚡', label: 'Con energía' },
+    { key: 'agotado', label: 'Agotado', icon: BatteryLow },
+    { key: 'bajo', label: 'Bajo', icon: Frown },
+    { key: 'normal', label: 'Normal', icon: Meh },
+    { key: 'bien', label: 'Bien', icon: Smile },
+    { key: 'energia', label: 'Con energía', icon: Zap },
   ]
-  const handleSelectMood = (emoji: string, label: string) => {
-    const next = { ...moods, [todayKey]: { emoji, label, completed } }
+  const handleSelectMood = (key: string, label: string) => {
+    const next = { ...moods, [todayKey]: { emoji: key, label, completed } }
     setMoods(next)
     localStorage.setItem('inven_daily_moods', JSON.stringify(next))
-    toast.success(`Ánimo de hoy guardado: ${emoji} ${label}`)
+    toast.success(`Ánimo de hoy guardado: ${label}`)
   }
 
   return (
@@ -325,27 +326,28 @@ export default function HabitsPage() {
             <p className="text-xs font-bold text-slate-900 dark:text-white">¿Cómo te sientes hoy?</p>
             <p className="text-[11px] text-slate-400">
               {todayMood
-                ? `Hoy: ${todayMood.emoji} ${todayMood.label} • ${completed} hábitos cumplidos`
+                ? `Hoy: ${todayMood.label} • ${completed} hábitos cumplidos`
                 : 'Registra tu energía para cruzarla con tus hábitos'}
             </p>
           </div>
         </div>
         <div className="mt-3 grid grid-cols-5 gap-2">
           {moodOptions.map((m) => {
-            const active = todayMood?.emoji === m.emoji
+            const active = todayMood?.emoji === m.key || todayMood?.label === m.label
+            const Icon = m.icon
             return (
               <button
-                key={m.emoji}
+                key={m.key}
                 type="button"
-                onClick={() => handleSelectMood(m.emoji, m.label)}
-                className={`flex flex-col items-center rounded-2xl border py-2 text-center transition active:scale-95 ${
+                onClick={() => handleSelectMood(m.key, m.label)}
+                className={`flex flex-col items-center rounded-2xl border py-2.5 text-center transition active:scale-95 ${
                   active
-                    ? 'border-violet-500 bg-violet-50 dark:border-violet-500 dark:bg-violet-950/40'
-                    : 'border-slate-200/80 bg-slate-50/50 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800/40'
+                    ? 'border-violet-500 bg-violet-50 text-violet-600 dark:border-violet-500 dark:bg-violet-950/40 dark:text-violet-300'
+                    : 'border-slate-200/80 bg-slate-50/50 text-slate-500 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400'
                 }`}
               >
-                <span className="text-lg">{m.emoji}</span>
-                <span className="mt-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                <Icon size={18} />
+                <span className="mt-1 text-[10px] font-semibold">
                   {m.label}
                 </span>
               </button>
